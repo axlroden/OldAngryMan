@@ -8,6 +8,7 @@
 ## X-Category: Combat
 ## X-License: MIT
 ## X-Website: https://github.com/axlroden/OldAngryMan
+## X-Curse-Project-ID: 1844590
 
 OldAngryManRageBar.lua
 Options.lua

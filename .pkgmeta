@@ -1,5 +1,8 @@
 package-as: OldAngryManRageBar
 
+# CurseForge project "Old Angry Man" (also in OldAngryManRageBar.toc).
+x-curse-project-id: 1844590
+
 manual-changelog:
   filename: CHANGELOG.md
   markup-type: markdown
