@@ -1,5 +1,13 @@
 # Old Angry Man
 
+## 4.1.1
+
+- **Combo points toggle:** "Show Blizzard's combo points" in the settings hides the combo points
+  on the Personal Resource Display (rogue, cat form). Other classes' resources are left alone.
+- If the Personal Resource Display is turned off on a rage or energy character, a chat message
+  now says so at login (the setting is per character, so new characters can start with it off).
+  `/ragebar status` shows it too.
+
 ## 4.1.0
 
 - **Rogues:** the energy bar gets the same look as rage (number, zone colors). Cat form druids too.

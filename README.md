@@ -16,7 +16,8 @@ and thin swing timers above it. Mana bars are left as they are.
 - **Swing timers** - main hand right above the bar, and the off hand above that while you dual
   wield (rogues, Fury warriors). Time left on the right. Uses Forever's own swing event, so parry
   haste, swing resets and haste are all in it.
-- **Hide Blizzard's swing bars** if you only want these.
+- **Hide Blizzard's swing bars** if you only want these, and Blizzard's combo points too if
+  you like.
 - **Settings with a live preview** - colors, zones, swing bar height and colors, font, outline,
   text sizes. Size and position come from Edit Mode (the Personal Resource Display).
 
@@ -28,7 +29,8 @@ and thin swing timers above it. Mana bars are left as they are.
 | `/ragebar status` | Print what the addon sees (for bug reports) |
 | `/ragebar reset` | Reset every setting |
 
-The Personal Resource Display has to be turned on (Options > Combat, or Edit Mode).
+The Personal Resource Display has to be turned on (Options > Combat, or Edit Mode). That
+setting is per character; the addon tells you at login when it's off.
 
 ## License
 

@@ -37,6 +37,7 @@ ns.DEFAULTS = {
     hideBlizzardSwing = true,
     showOffhand = true,
     offhandColor = { 0.95, 0.55, 0.10 },
+    showComboPoints = true,       -- Blizzard's combo points on the display (rogue, cat form)
 }
 
 local SWING_GAP = 2
@@ -155,6 +156,12 @@ local function ShownPower()
     return CLASS_POWER[select(2, UnitClass("player"))]
 end
 
+-- The Personal Resource Display's own on/off setting (per character).
+local function PRDEnabled()
+    local v = GetCVar and GetCVar("nameplateShowSelf")
+    return v == nil or v ~= "0"
+end
+
 function ns.MakeBox(parent)
     local f = CreateFrame("Frame", nil, parent, "BackdropTemplate")
     f:SetBackdrop({ bgFile = FLAT, edgeFile = FLAT, edgeSize = 1 })
@@ -169,10 +176,28 @@ function ns.MakeBox(parent)
     return f, bar
 end
 
+-- Combo points sit in the display's class resource slot. Faded only while it
+-- shows energy (rogue, cat form), so other classes' resources there are left
+-- alone; put back as soon as that stops or the option is turned on again.
+local comboHidden = false
+local function ApplyComboPoints(power)
+    local cf = prd and prd.ClassFrameContainer
+    if not cf then return end
+    local hide = power == ENERGY and not ns.db.showComboPoints
+    if hide then
+        cf:SetAlpha(0)
+        comboHidden = true
+    elseif comboHidden then
+        cf:SetAlpha(1)
+        comboHidden = false
+    end
+end
+
 ---------------------------------- rage / energy ------------------------------
 local function UpdatePower()
     if not holder then return end
     local power = ShownPower()
+    ApplyComboPoints(power)
     holder:SetShown(power ~= nil and blizzBar:IsShown())
     -- Fade Blizzard's own bar only while ours replaces it.
     blizzBar:SetAlpha(power and 0 or 1)
@@ -338,6 +363,8 @@ function ns.PrintStatus()
     for _, name in ipairs(BLIZZ_SWING) do
         if _G[name] then blizz[#blizz + 1] = name end
     end
+    print(tag, "Personal Resource Display:", PRDEnabled() and "on" or "OFF (Options > Combat)",
+        "| display shown:", tostring(prd and prd:IsShown()))
     print(tag, lastReason, "| off hand weapon:", tostring(hasOffhand),
         "| Blizzard swing bars found:", #blizz > 0 and table.concat(blizz, ", ") or "none")
 end
@@ -391,6 +418,12 @@ ev:SetScript("OnEvent", function(_, event, a1, a2)
             print("|cffd9381eOld Angry Man|r loaded - "
                 .. (holder and "attached to the Personal Resource Display" or "Personal Resource Display NOT found")
                 .. ". /ragebar for settings.")
+            -- The bar lives on the display: with it switched off nothing shows.
+            -- The setting is per character, so a new character can start with it off.
+            if holder and ShownPower() and not PRDEnabled() then
+                print("|cffd9381eOld Angry Man|r the Personal Resource Display is turned off on this character,"
+                    .. " so the bar can't show. Turn it on in Options > Combat > Personal Resource Display.")
+            end
         end
     end
 end)

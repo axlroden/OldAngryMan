@@ -370,6 +370,14 @@ local function BuildPanel()
         function(r, g, b) db().textColor = { r, g, b }; Changed() end)
     Label(panel, "Text color", RIGHT_X + 34, y - 5)
 
+    ------------------------------ right: combo points ------------------------
+    y = y - 46
+    Header(panel, "Combo points", RIGHT_X, y)
+    y = y - 30
+    Checkbox(panel, RIGHT_X, y, "Show Blizzard's combo points",
+        function() return db().showComboPoints end,
+        function(v) db().showComboPoints = v; Changed() end)
+
     ------------------------------ reset --------------------------------------
     local reset = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
     reset:SetSize(150, 24)
