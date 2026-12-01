@@ -1,0 +1,35 @@
+<p align="center"><img src="media/logo.png" width="128" alt="Old Angry Man logo"></p>
+
+# Old Angry Man
+
+A cleaner rage or energy bar for **WoW Forever**, with swing timers on top.
+
+Old Angry Man restyles Blizzard's Personal Resource Display power bar for warriors, rogues and
+druids (bear and cat form): a flat bar with the number in the middle, colored by how full it is,
+and thin swing timers above it. Mana bars are left as they are.
+
+## Features
+
+- **Rage / energy bar** - the number centered, the bar colored in three zones (low, mid, high)
+  with your own colors and thresholds. Keeps working in combat, where the game hides the value
+  from addons: the color is worked out by the game itself.
+- **Swing timers** - main hand right above the bar, and the off hand above that while you dual
+  wield (rogues, Fury warriors). Time left on the right. Uses Forever's own swing event, so parry
+  haste, swing resets and haste are all in it.
+- **Hide Blizzard's swing bars** if you only want these.
+- **Settings with a live preview** - colors, zones, swing bar height and colors, font, outline,
+  text sizes. Size and position come from Edit Mode (the Personal Resource Display).
+
+## Commands
+
+| Command | |
+|---|---|
+| `/ragebar` (or `/angryman`, `/energybar`) | Open the settings |
+| `/ragebar status` | Print what the addon sees (for bug reports) |
+| `/ragebar reset` | Reset every setting |
+
+The Personal Resource Display has to be turned on (Options > Combat, or Edit Mode).
+
+## License
+
+MIT, see [LICENSE](LICENSE). The bundled DorisPP font is not covered by it.

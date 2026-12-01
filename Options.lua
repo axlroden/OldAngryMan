@@ -1,0 +1,411 @@
+-------------------------------------------------------------------------------
+--  Old Angry Man - settings panel
+--  Options > AddOns > Old Angry Man  (or /ragebar)
+--  Every control applies live; the preview at the top mirrors the real bar.
+-------------------------------------------------------------------------------
+local ADDON, ns = ...
+
+local TITLE = "Old Angry Man"
+local panel, category
+local controls = {}          -- each has :Refresh() to re-read the db
+
+local LEFT_X, RIGHT_X = 16, 340
+local SLIDER_W = 190
+
+-------------------------------- small helpers --------------------------------
+local function Header(parent, text, x, y)
+    local fs = parent:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    fs:SetPoint("TOPLEFT", x, y)
+    fs:SetText(text)
+    local line = parent:CreateTexture(nil, "ARTWORK")
+    line:SetColorTexture(1, 0.82, 0, 0.25)
+    line:SetHeight(1)
+    line:SetPoint("TOPLEFT", fs, "BOTTOMLEFT", 0, -4)
+    line:SetWidth(290)
+    return fs
+end
+
+local function Label(parent, text, x, y, template)
+    local fs = parent:CreateFontString(nil, "ARTWORK", template or "GameFontHighlight")
+    fs:SetPoint("TOPLEFT", x, y)
+    fs:SetText(text)
+    return fs
+end
+
+local function Slider(parent, x, y, minV, maxV, step, fmt, get, set)
+    local s = CreateFrame("Frame", nil, parent, "MinimalSliderWithSteppersTemplate")
+    s:SetPoint("TOPLEFT", x, y)
+    s:SetWidth(SLIDER_W)
+    local formatters = {
+        [MinimalSliderWithSteppersMixin.Label.Right] =
+            CreateMinimalSliderFormatter(MinimalSliderWithSteppersMixin.Label.Right, fmt),
+    }
+    s:Init(get(), minV, maxV, (maxV - minV) / step, formatters)
+    s:RegisterCallback(MinimalSliderWithSteppersMixin.Event.OnValueChanged, function(_, value)
+        value = math.floor(value / step + 0.5) * step
+        if value ~= get() then set(value, s) end
+    end, s)
+    s.Refresh = function() s:SetValue(get()) end
+    controls[#controls + 1] = s
+    return s
+end
+
+local function Checkbox(parent, x, y, text, get, set)
+    local cb = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
+    cb:SetPoint("TOPLEFT", x - 4, y + 4)
+    cb:SetSize(26, 26)
+    local fs = cb:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    fs:SetPoint("LEFT", cb, "RIGHT", 4, 0)
+    fs:SetText(text)
+    cb:SetHitRectInsets(0, -fs:GetStringWidth() - 8, 0, 0)
+    cb:SetScript("OnClick", function(self)
+        set(self:GetChecked() and true or false)
+        PlaySound(self:GetChecked() and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON
+            or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
+    end)
+    cb.Refresh = function() cb:SetChecked(get()) end
+    controls[#controls + 1] = cb
+    return cb
+end
+
+local function Swatch(parent, x, y, getColor, setColor)
+    local btn = CreateFrame("Button", nil, parent)
+    btn:SetPoint("TOPLEFT", x, y)
+    btn:SetSize(24, 24)
+    local ring = btn:CreateTexture(nil, "BACKGROUND")
+    ring:SetAllPoints()
+    ring:SetColorTexture(0.75, 0.75, 0.75, 1)
+    local inner = btn:CreateTexture(nil, "BORDER")
+    inner:SetPoint("TOPLEFT", 1, -1)
+    inner:SetPoint("BOTTOMRIGHT", -1, 1)
+    inner:SetColorTexture(0, 0, 0, 1)
+    local fill = btn:CreateTexture(nil, "ARTWORK")
+    fill:SetPoint("TOPLEFT", 2, -2)
+    fill:SetPoint("BOTTOMRIGHT", -2, 2)
+    local hl = btn:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetColorTexture(1, 1, 1, 0.2)
+
+    btn.Refresh = function()
+        local c = getColor()
+        fill:SetColorTexture(c[1], c[2], c[3], 1)
+    end
+    btn:SetScript("OnClick", function()
+        local c = getColor()
+        local old = { c[1], c[2], c[3] }
+        ColorPickerFrame:SetupColorPickerAndShow({
+            r = c[1], g = c[2], b = c[3],
+            hasOpacity = false,
+            swatchFunc = function()
+                local r, g, b = ColorPickerFrame:GetColorRGB()
+                setColor(r, g, b)
+                btn.Refresh()
+            end,
+            cancelFunc = function()
+                setColor(old[1], old[2], old[3])
+                btn.Refresh()
+            end,
+        })
+    end)
+    controls[#controls + 1] = btn
+    return btn
+end
+
+local function Dropdown(parent, x, y, width, getOptions, get, set)
+    local ok, dd = pcall(CreateFrame, "DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
+    if not ok then dd = CreateFrame("DropdownButton", nil, parent, "WowStyle2DropdownTemplate") end
+    dd:SetPoint("TOPLEFT", x, y)
+    dd:SetWidth(width)
+    dd:SetupMenu(function(_, root)
+        root:SetScrollMode(300)
+        for _, opt in ipairs(getOptions()) do
+            local value, text = opt[1], opt[2] or opt[1]
+            root:CreateRadio(text,
+                function() return get() == value end,
+                function() set(value) end)
+        end
+    end)
+    dd.Refresh = function() dd:GenerateMenu() end
+    controls[#controls + 1] = dd
+    return dd
+end
+
+local function Changed()
+    ns.ApplyAll()
+end
+
+-------------------------------- preview --------------------------------------
+local preview = {}
+
+function ns.RefreshPreview()
+    if not preview.rageBar then return end
+    local db = ns.db
+    local font, outline = ns.FontPath(db.font), db.outline or ""
+    local tc = db.textColor
+
+    local pct = preview.pct or 83
+    local col = ns.ColorFor(pct / 100)
+    preview.rageBar:SetValue(pct)
+    preview.rageBar:GetStatusBarTexture():SetVertexColor(col[1], col[2], col[3], 1)
+    preview.rageText:SetFont(font, db.rageFontSize, outline)
+    preview.rageText:SetTextColor(tc[1], tc[2], tc[3])
+    preview.rageText:SetText(pct)
+
+    preview.swingBox:SetHeight(db.swingHeight)
+    preview.swingBox:SetShown(db.showSwing)
+    local sc = db.swingColor
+    preview.swingBar:GetStatusBarTexture():SetVertexColor(sc[1], sc[2], sc[3], 1)
+    preview.swingText:SetFont(font, db.swingFontSize, outline)
+    preview.swingText:SetTextColor(tc[1], tc[2], tc[3])
+    preview.swingText:SetShown(db.showSwingText)
+
+    preview.ohBox:SetHeight(db.swingHeight)
+    preview.ohBox:SetShown(db.showSwing and db.showOffhand)
+    local oc = db.offhandColor
+    preview.ohBar:GetStatusBarTexture():SetVertexColor(oc[1], oc[2], oc[3], 1)
+    preview.ohText:SetFont(font, db.swingFontSize, outline)
+    preview.ohText:SetTextColor(tc[1], tc[2], tc[3])
+    preview.ohText:SetShown(db.showSwingText)
+
+    if preview.zoneText then
+        local function hex(c)
+            return ("%02x%02x%02x"):format(math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5), math.floor(c[3] * 255 + 0.5))
+        end
+        preview.zoneText:SetText(("|cff%sLow|r < %d%%    |cff%sMid|r %d-%d%%    |cff%sHigh|r %d%%+")
+            :format(hex(db.lowColor), db.midPct, hex(db.midColor), db.midPct, db.highPct - 1, hex(db.highColor), db.highPct))
+    end
+end
+
+local function BuildPreview(parent, y)
+    local box = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    box:SetPoint("TOPLEFT", LEFT_X, y)
+    box:SetPoint("TOPRIGHT", -LEFT_X, y)
+    box:SetHeight(96)
+    box:SetBackdrop({ bgFile = ns.FLAT, edgeFile = ns.FLAT, edgeSize = 1 })
+    box:SetBackdropColor(0.05, 0.05, 0.05, 0.6)
+    box:SetBackdropBorderColor(1, 1, 1, 0.12)
+
+    local lbl = box:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+    lbl:SetPoint("TOPLEFT", 10, -8)
+    lbl:SetText("PREVIEW")
+
+    local rageBox
+    rageBox, preview.rageBar = ns.MakeBox(box)
+    rageBox:SetSize(240, 24)
+    rageBox:SetPoint("BOTTOMLEFT", 24, 18)
+    preview.rageBar:SetMinMaxValues(0, 100)
+    preview.rageText = preview.rageBar:CreateFontString(nil, "OVERLAY")
+    preview.rageText:SetPoint("CENTER")
+
+    preview.swingBox, preview.swingBar = ns.MakeBox(box)
+    preview.swingBox:SetPoint("BOTTOMLEFT", rageBox, "TOPLEFT", 0, 2)
+    preview.swingBox:SetPoint("BOTTOMRIGHT", rageBox, "TOPRIGHT", 0, 2)
+    preview.swingText = preview.swingBar:CreateFontString(nil, "OVERLAY")
+    preview.swingText:SetPoint("RIGHT", -1, 0)
+
+    preview.ohBox, preview.ohBar = ns.MakeBox(box)
+    preview.ohBox:SetPoint("BOTTOMLEFT", preview.swingBox, "TOPLEFT", 0, 2)
+    preview.ohBox:SetPoint("BOTTOMRIGHT", preview.swingBox, "TOPRIGHT", 0, 2)
+    preview.ohText = preview.ohBar:CreateFontString(nil, "OVERLAY")
+    preview.ohText:SetPoint("RIGHT", -1, 0)
+
+    -- Fake swing loops while the panel is open: 2.6s main hand, 1.9s off hand.
+    local MH, OH = 2.6, 1.9
+    local t, u = 0, 0.7
+    box:SetScript("OnUpdate", function(_, elapsed)
+        t = (t + elapsed) % MH
+        u = (u + elapsed) % OH
+        preview.swingBar:SetValue(t / MH)
+        preview.swingText:SetFormattedText("%.1f", MH - t)
+        preview.ohBar:SetValue(u / OH)
+        preview.ohText:SetFormattedText("%.1f", OH - u)
+    end)
+
+    Label(box, "Preview rage / energy", 300, -24, "GameFontNormalSmall")
+    preview.pct = 83
+    local s = CreateFrame("Frame", nil, box, "MinimalSliderWithSteppersTemplate")
+    s:SetPoint("TOPLEFT", 296, -40)
+    s:SetWidth(SLIDER_W + 40)
+    s:Init(preview.pct, 0, 100, 100, {
+        [MinimalSliderWithSteppersMixin.Label.Right] =
+            CreateMinimalSliderFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(v) return math.floor(v + 0.5) .. "%" end),
+    })
+    s:RegisterCallback(MinimalSliderWithSteppersMixin.Event.OnValueChanged, function(_, v)
+        preview.pct = math.floor(v + 0.5)
+        ns.RefreshPreview()
+    end, s)
+
+    preview.zoneText = box:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    preview.zoneText:SetPoint("TOPLEFT", 300, -72)
+end
+
+---------------------------------- panel --------------------------------------
+local OUTLINES = {
+    { "",             "None" },
+    { "OUTLINE",      "Outline" },
+    { "THICKOUTLINE", "Thick outline" },
+}
+
+local function BuildPanel()
+    panel = CreateFrame("Frame")
+    panel.name = TITLE
+
+    local title = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightHuge")
+    title:SetPoint("TOPLEFT", LEFT_X, -16)
+    title:SetText(TITLE)
+    local sub = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
+    sub:SetTextColor(0.7, 0.7, 0.7)
+    sub:SetText("Restyles the Personal Resource Display rage / energy bar. Size and position come from Edit Mode.")
+
+    BuildPreview(panel, -66)
+
+    local db = function() return ns.db end
+
+    ------------------------------ left: colors -------------------------------
+    local y = -180
+    Header(panel, "Rage / energy colors", LEFT_X, y)
+
+    -- High zone
+    y = y - 32
+    Swatch(panel, LEFT_X, y, function() return db().highColor end,
+        function(r, g, b) db().highColor = { r, g, b }; Changed() end)
+    Label(panel, "High, from", LEFT_X + 34, y - 5)
+    local highSlider, midSlider
+    highSlider = Slider(panel, LEFT_X + 120, y - 2, 2, 100, 1,
+        function(v) return math.floor(v + 0.5) .. "%" end,
+        function() return db().highPct end,
+        function(v)
+            db().highPct = v
+            if db().midPct >= v then db().midPct = v - 1; midSlider:SetValue(v - 1) end
+            Changed()
+        end)
+
+    -- Mid zone
+    y = y - 36
+    Swatch(panel, LEFT_X, y, function() return db().midColor end,
+        function(r, g, b) db().midColor = { r, g, b }; Changed() end)
+    Label(panel, "Mid, from", LEFT_X + 34, y - 5)
+    midSlider = Slider(panel, LEFT_X + 120, y - 2, 1, 99, 1,
+        function(v) return math.floor(v + 0.5) .. "%" end,
+        function() return db().midPct end,
+        function(v)
+            db().midPct = v
+            if db().highPct <= v then db().highPct = v + 1; highSlider:SetValue(v + 1) end
+            Changed()
+        end)
+
+    -- Low zone
+    y = y - 36
+    Swatch(panel, LEFT_X, y, function() return db().lowColor end,
+        function(r, g, b) db().lowColor = { r, g, b }; Changed() end)
+    Label(panel, "Low, below mid", LEFT_X + 34, y - 5)
+
+    ------------------------------ left: swing --------------------------------
+    y = y - 52
+    Header(panel, "Swing timer", LEFT_X, y)
+    y = y - 30
+    Checkbox(panel, LEFT_X, y, "Show swing timer above the bar",
+        function() return db().showSwing end,
+        function(v) db().showSwing = v; Changed() end)
+    y = y - 28
+    Checkbox(panel, LEFT_X, y, "Off-hand swing too (when dual wielding)",
+        function() return db().showOffhand end,
+        function(v) db().showOffhand = v; Changed() end)
+    y = y - 32
+    Swatch(panel, LEFT_X, y, function() return db().swingColor end,
+        function(r, g, b) db().swingColor = { r, g, b }; Changed() end)
+    Label(panel, "Main hand", LEFT_X + 34, y - 5)
+    Swatch(panel, LEFT_X + 150, y, function() return db().offhandColor end,
+        function(r, g, b) db().offhandColor = { r, g, b }; Changed() end)
+    Label(panel, "Off hand", LEFT_X + 184, y - 5)
+    y = y - 36
+    Label(panel, "Height", LEFT_X, y - 3)
+    Slider(panel, LEFT_X + 120, y, 2, 20, 1,
+        function(v) return math.floor(v + 0.5) .. " px" end,
+        function() return db().swingHeight end,
+        function(v) db().swingHeight = v; Changed() end)
+    y = y - 32
+    Checkbox(panel, LEFT_X, y, "Show time remaining",
+        function() return db().showSwingText end,
+        function(v) db().showSwingText = v; Changed() end)
+    y = y - 28
+    Checkbox(panel, LEFT_X, y, "Hide Blizzard's swing bars",
+        function() return db().hideBlizzardSwing end,
+        function(v) db().hideBlizzardSwing = v; Changed() end)
+
+    ------------------------------ right: text --------------------------------
+    y = -180
+    Header(panel, "Text", RIGHT_X, y)
+    y = y - 30
+    Label(panel, "Font", RIGHT_X, y - 5)
+    Dropdown(panel, RIGHT_X + 110, y, 180,
+        function()
+            local opts = {}
+            for _, f in ipairs(ns.GetFonts()) do opts[#opts + 1] = { f[1] } end
+            return opts
+        end,
+        function() return db().font end,
+        function(v) db().font = v; Changed() end)
+    y = y - 36
+    Label(panel, "Outline", RIGHT_X, y - 5)
+    Dropdown(panel, RIGHT_X + 110, y, 180,
+        function() return OUTLINES end,
+        function() return db().outline end,
+        function(v) db().outline = v; Changed() end)
+    y = y - 38
+    Label(panel, "Number size", RIGHT_X, y - 3)
+    Slider(panel, RIGHT_X + 110, y, 8, 32, 1,
+        function(v) return math.floor(v + 0.5) end,
+        function() return db().rageFontSize end,
+        function(v) db().rageFontSize = v; Changed() end)
+    y = y - 32
+    Label(panel, "Swing size", RIGHT_X, y - 3)
+    Slider(panel, RIGHT_X + 110, y, 6, 24, 1,
+        function(v) return math.floor(v + 0.5) end,
+        function() return db().swingFontSize end,
+        function(v) db().swingFontSize = v; Changed() end)
+    y = y - 34
+    Swatch(panel, RIGHT_X, y, function() return db().textColor end,
+        function(r, g, b) db().textColor = { r, g, b }; Changed() end)
+    Label(panel, "Text color", RIGHT_X + 34, y - 5)
+
+    ------------------------------ reset --------------------------------------
+    local reset = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    reset:SetSize(150, 24)
+    reset:SetPoint("TOPLEFT", RIGHT_X, y - 52)
+    reset:SetText("Reset to defaults")
+    reset:SetScript("OnClick", function()
+        ns.ResetDB()
+        for _, c in ipairs(controls) do c.Refresh() end
+    end)
+
+    local status = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+    status:SetPoint("TOPLEFT", reset, "BOTTOMLEFT", 0, -10)
+    status:SetText("/ragebar opens this panel\n/ragebar status prints diagnostics")
+    status:SetJustifyH("LEFT")
+
+    panel:SetScript("OnShow", function()
+        for _, c in ipairs(controls) do c.Refresh() end
+        ns.RefreshPreview()
+    end)
+
+    category = Settings.RegisterCanvasLayoutCategory(panel, TITLE)
+    Settings.RegisterAddOnCategory(category)
+end
+
+function ns.InitOptions()
+    if panel then return end
+    local ok, err = pcall(BuildPanel)
+    if not ok then
+        print("|cffd9381eOld Angry Man|r settings panel failed to build: " .. tostring(err))
+    end
+end
+
+function ns.OpenOptions()
+    if category and Settings and Settings.OpenToCategory then
+        Settings.OpenToCategory(category:GetID())
+    else
+        print("|cffd9381eOld Angry Man|r settings panel unavailable - /ragebar status for diagnostics")
+    end
+end
