@@ -11,6 +11,9 @@ local controls = {}          -- each has :Refresh() to re-read the db
 
 local LEFT_X, RIGHT_X = 16, 340
 local SLIDER_W = 190
+-- Left column: narrower, so the value label right of the slider stays clear
+-- of the right column.
+local LEFT_SLIDER_X, LEFT_SLIDER_W = 110, 150
 
 -------------------------------- small helpers --------------------------------
 local function Header(parent, text, x, y)
@@ -32,10 +35,10 @@ local function Label(parent, text, x, y, template)
     return fs
 end
 
-local function Slider(parent, x, y, minV, maxV, step, fmt, get, set)
+local function Slider(parent, x, y, minV, maxV, step, fmt, get, set, width)
     local s = CreateFrame("Frame", nil, parent, "MinimalSliderWithSteppersTemplate")
     s:SetPoint("TOPLEFT", x, y)
-    s:SetWidth(SLIDER_W)
+    s:SetWidth(width or SLIDER_W)
     local formatters = {
         [MinimalSliderWithSteppersMixin.Label.Right] =
             CreateMinimalSliderFormatter(MinimalSliderWithSteppersMixin.Label.Right, fmt),
@@ -272,28 +275,28 @@ local function BuildPanel()
         function(r, g, b) db().highColor = { r, g, b }; Changed() end)
     Label(panel, "High, from", LEFT_X + 34, y - 5)
     local highSlider, midSlider
-    highSlider = Slider(panel, LEFT_X + 120, y - 2, 2, 100, 1,
+    highSlider = Slider(panel, LEFT_X + LEFT_SLIDER_X, y - 2, 2, 100, 1,
         function(v) return math.floor(v + 0.5) .. "%" end,
         function() return db().highPct end,
         function(v)
             db().highPct = v
             if db().midPct >= v then db().midPct = v - 1; midSlider:SetValue(v - 1) end
             Changed()
-        end)
+        end, LEFT_SLIDER_W)
 
     -- Mid zone
     y = y - 36
     Swatch(panel, LEFT_X, y, function() return db().midColor end,
         function(r, g, b) db().midColor = { r, g, b }; Changed() end)
     Label(panel, "Mid, from", LEFT_X + 34, y - 5)
-    midSlider = Slider(panel, LEFT_X + 120, y - 2, 1, 99, 1,
+    midSlider = Slider(panel, LEFT_X + LEFT_SLIDER_X, y - 2, 1, 99, 1,
         function(v) return math.floor(v + 0.5) .. "%" end,
         function() return db().midPct end,
         function(v)
             db().midPct = v
             if db().highPct <= v then db().highPct = v + 1; highSlider:SetValue(v + 1) end
             Changed()
-        end)
+        end, LEFT_SLIDER_W)
 
     -- Low zone
     y = y - 36
@@ -321,10 +324,10 @@ local function BuildPanel()
     Label(panel, "Off hand", LEFT_X + 184, y - 5)
     y = y - 36
     Label(panel, "Height", LEFT_X, y - 3)
-    Slider(panel, LEFT_X + 120, y, 2, 20, 1,
+    Slider(panel, LEFT_X + LEFT_SLIDER_X, y, 2, 20, 1,
         function(v) return math.floor(v + 0.5) .. " px" end,
         function() return db().swingHeight end,
-        function(v) db().swingHeight = v; Changed() end)
+        function(v) db().swingHeight = v; Changed() end, LEFT_SLIDER_W)
     y = y - 32
     Checkbox(panel, LEFT_X, y, "Show time remaining",
         function() return db().showSwingText end,

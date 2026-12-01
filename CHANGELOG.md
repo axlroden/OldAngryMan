@@ -1,5 +1,10 @@
 # Old Angry Man
 
+## 4.1.2
+
+- Settings: the left-hand sliders (zone thresholds, swing height) are narrower, so their values
+  no longer run into the right column.
+
 ## 4.1.1
 
 - **Combo points toggle:** "Show Blizzard's combo points" in the settings hides the combo points
