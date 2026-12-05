@@ -8,14 +8,15 @@
 --
 --  Our bars sit exactly over PersonalResourceDisplayFrame.PowerBar (same size
 --  and position, set in Edit Mode) and are parented to the display, so they
---  show and hide with it. Blizzard's power bar is faded out only while it
+--  show and hide with it. Dragging the bar in Edit Mode gives it a spot of its
+--  own (EditMode.lua). Blizzard's power bar is faded out only while it
 --  shows rage or energy; mana looks normal.
 --
 --  Power can be "secret" on this client, so the bar value and number are passed
 --  straight to the widgets (allowed for secrets) and the color comes from a
 --  ColorCurve evaluated C-side by UnitPowerPercent.
 --
---  Settings: Options > AddOns > Old Angry Man, or /ragebar.
+--  Settings: Options > AddOns > Old Angry Man, or /angryman.
 -------------------------------------------------------------------------------
 local ADDON, ns = ...
 
@@ -38,6 +39,12 @@ ns.DEFAULTS = {
     showOffhand = true,
     offhandColor = { 0.95, 0.55, 0.10 },
     showComboPoints = true,       -- Blizzard's combo points on the display (rogue, cat form)
+    -- Position: on the display's power bar unless dragged in Edit Mode. Then
+    -- posX / posY (center offset from the screen center) and width / height,
+    -- all in UIParent units.
+    detached = false,
+    posX = 0,
+    posY = -150,
 }
 
 local SWING_GAP = 2
@@ -54,7 +61,7 @@ ns.FLAT = FLAT
 
 ------------------------------------ fonts ------------------------------------
 local BUILTIN_FONTS = {
-    { "DorisPP",        "Interface\\AddOns\\OldAngryManRageBar\\DorisPP.ttf" },
+    { "DorisPP",        "Interface\\AddOns\\" .. ADDON .. "\\DorisPP.ttf" },
     { "Friz Quadrata",  "Fonts\\FRIZQT__.TTF" },
     { "Arial Narrow",   "Fonts\\ARIALN.TTF" },
     { "Skurri",         "Fonts\\SKURRI.TTF" },
@@ -94,6 +101,9 @@ local function CopyDefault(v)
     return v
 end
 
+-- The saved variable keeps its old name from when the folder was called
+-- OldAngryManRageBar: with an old copy still installed, both share it, so its
+-- settings carry over (see OldCopy).
 local function InitDB()
     OldAngryManRageBarDB = OldAngryManRageBarDB or {}
     for k, v in pairs(ns.DEFAULTS) do
@@ -268,6 +278,7 @@ local function LayoutSwings()
     local ohOn = db.showSwing and db.showOffhand and hasOffhand
     oh.box:SetShown(ohOn)
     if not ohOn and oh.endT then StopSwing(oh) end
+    if ns.RefreshMover then ns.RefreshMover() end
 end
 
 -- Blizzard's own swing bars (Blizzard_SwingTimer); only the ones that exist.
@@ -298,9 +309,10 @@ local function Build()
     blizzBar = prd and prd.PowerBar
     if not blizzBar then lastReason = "PersonalResourceDisplayFrame.PowerBar not found"; return false end
 
-    holder = CreateFrame("Frame", "OldAngryManRageBarFrame", prd)
+    holder = CreateFrame("Frame", "OldAngryManBarFrame", prd)
     holder:SetAllPoints(blizzBar)
     holder:SetFrameLevel(blizzBar:GetFrameLevel() + 5)
+    ns.frames = { holder = holder, blizzBar = blizzBar, swings = swings }
 
     powerBox, powerBar = ns.MakeBox(holder)
     powerBox:SetAllPoints(holder)
@@ -318,6 +330,7 @@ local function Build()
     if prd.UpdatePowerBar then hooksecurefunc(prd, "UpdatePowerBar", UpdatePower) end
     blizzBar:HookScript("OnShow", UpdatePower)
     blizzBar:HookScript("OnHide", UpdatePower)
+    if ns.HookEditMode then ns.HookEditMode() end
 
     ns.ApplyAll()
     return true
@@ -340,6 +353,7 @@ function ns.ApplyAll()
             local sc = swingType == OFF_HAND and db.offhandColor or db.swingColor
             s.bar:GetStatusBarTexture():SetVertexColor(sc[1], sc[2], sc[3], 1)
         end
+        if ns.ApplyPosition then ns.ApplyPosition() end
         LayoutSwings()
         UpdatePower()
     end
@@ -364,9 +378,27 @@ function ns.PrintStatus()
         if _G[name] then blizz[#blizz + 1] = name end
     end
     print(tag, "Personal Resource Display:", PRDEnabled() and "on" or "OFF (Options > Combat)",
-        "| display shown:", tostring(prd and prd:IsShown()))
+        "| display shown:", tostring(prd and prd:IsShown()),
+        "| position:", ns.PositionStatus and ns.PositionStatus() or "?")
     print(tag, lastReason, "| off hand weapon:", tostring(hasOffhand),
         "| Blizzard swing bars found:", #blizz > 0 and table.concat(blizz, ", ") or "none")
+end
+
+------------------------------------ old copy ---------------------------------
+-- Until 4.2.0 the folder was OldAngryManRageBar. A copy of it left next to this
+-- one would draw a second bar: take its settings (the saved variable is shared,
+-- so they're already loaded) and switch it off for the next login.
+local OLD_FOLDER = "OldAngryManRageBar"
+local function OldCopy()
+    local A = C_AddOns
+    if not (A and A.IsAddOnLoaded and A.IsAddOnLoaded(OLD_FOLDER)) then return end
+    if type(OldAngryManRageBarDB) == "table" and OldAngryManRageBarDB ~= ns.db then
+        InitDB()
+        ns.ApplyAll()
+    end
+    if A.DisableAddOn then A.DisableAddOn(OLD_FOLDER) end
+    print("|cffd9381eOld Angry Man|r found the old " .. OLD_FOLDER .. " folder too and switched it off."
+        .. " Your settings were kept. /reload, then delete Interface\\AddOns\\" .. OLD_FOLDER .. ".")
 end
 
 ------------------------------------ events -----------------------------------
@@ -415,9 +447,10 @@ ev:SetScript("OnEvent", function(_, event, a1, a2)
         ApplyBlizzardSwing()
         if not announced then
             announced = true
+            OldCopy()
             print("|cffd9381eOld Angry Man|r loaded - "
                 .. (holder and "attached to the Personal Resource Display" or "Personal Resource Display NOT found")
-                .. ". /ragebar for settings.")
+                .. ". /angryman for settings.")
             -- The bar lives on the display: with it switched off nothing shows.
             -- The setting is per character, so a new character can start with it off.
             if holder and ShownPower() and not PRDEnabled() then
@@ -428,10 +461,8 @@ ev:SetScript("OnEvent", function(_, event, a1, a2)
     end
 end)
 
-SLASH_OLDANGRYMANRAGEBAR1 = "/ragebar"
-SLASH_OLDANGRYMANRAGEBAR2 = "/angryman"
-SLASH_OLDANGRYMANRAGEBAR3 = "/energybar"
-SlashCmdList.OLDANGRYMANRAGEBAR = function(msg)
+SLASH_OLDANGRYMAN1 = "/angryman"
+SlashCmdList.OLDANGRYMAN = function(msg)
     msg = (msg or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
     if msg == "status" then
         ns.PrintStatus()

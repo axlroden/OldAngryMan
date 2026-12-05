@@ -1,10 +1,10 @@
 name: Release
 
 # Push a version tag (e.g. v4.1.0) to build the addon zip, publish a GitHub
-# release and upload it to CurseForge (same setup as axlroden/SpellReplay; CurseForge project ID in OldAngryManRageBar.toc).
+# release and upload it to CurseForge (same setup as axlroden/SpellReplay; CurseForge project ID in OldAngryMan.toc).
 #
 # One-time setup:
-#   - "## X-Curse-Project-ID: <id>" in OldAngryManRageBar.toc
+#   - "## X-Curse-Project-ID: <id>" in OldAngryMan.toc
 #   - repository secret CF_API_KEY = CurseForge API token
 # Without them the CurseForge upload is skipped; the GitHub release still runs.
 
@@ -23,8 +23,11 @@ jobs:
         with:
           fetch-depth: 0   # full history for the packager
 
+      # Zip named OldAngryMan-vX.Y.Z.zip (the packager's default would add "-forever").
       - name: Package and upload
         uses: BigWigsMods/packager@v2
+        with:
+          args: -n "OldAngryMan-{project-version}"
         env:
           CF_API_KEY: ${{ secrets.CF_API_KEY }}
           GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}

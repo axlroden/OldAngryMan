@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: Old Angry Man
-## Notes: Restyles the Personal Resource Display rage or energy bar (centered number, colors by %) with main- and off-hand swing timers above it. /ragebar for settings.
+## Notes: Restyles the Personal Resource Display rage or energy bar (centered number, colors by %) with main- and off-hand swing timers above it. /angryman for settings.
 ## Author: axlroden
-## Version: 4.1.2
+## Version: 4.2.0
 ## SavedVariables: OldAngryManRageBarDB
 ## IconTexture: Interface\Icons\Ability_Warrior_InnerRage
 ## X-Category: Combat
@@ -10,5 +10,6 @@
 ## X-Website: https://github.com/axlroden/OldAngryMan
 ## X-Curse-Project-ID: 1844590
 
-OldAngryManRageBar.lua
+OldAngryMan.lua
+EditMode.lua
 Options.lua

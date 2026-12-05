@@ -1,6 +1,6 @@
 -------------------------------------------------------------------------------
 --  Old Angry Man - settings panel
---  Options > AddOns > Old Angry Man  (or /ragebar)
+--  Options > AddOns > Old Angry Man  (or /angryman)
 --  Every control applies live; the preview at the top mirrors the real bar.
 -------------------------------------------------------------------------------
 local ADDON, ns = ...
@@ -259,7 +259,7 @@ local function BuildPanel()
     local sub = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
     sub:SetTextColor(0.7, 0.7, 0.7)
-    sub:SetText("Restyles the Personal Resource Display rage / energy bar. Size and position come from Edit Mode.")
+    sub:SetText("Restyles the Personal Resource Display rage / energy bar. Move it in Edit Mode (drag the Old Angry Man box).")
 
     BuildPreview(panel, -66)
 
@@ -393,7 +393,7 @@ local function BuildPanel()
 
     local status = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
     status:SetPoint("TOPLEFT", reset, "BOTTOMLEFT", 0, -10)
-    status:SetText("/ragebar opens this panel\n/ragebar status prints diagnostics")
+    status:SetText("/angryman opens this panel\n/angryman status prints diagnostics")
     status:SetJustifyH("LEFT")
 
     panel:SetScript("OnShow", function()
@@ -417,6 +417,6 @@ function ns.OpenOptions()
     if category and Settings and Settings.OpenToCategory then
         Settings.OpenToCategory(category:GetID())
     else
-        print("|cffd9381eOld Angry Man|r settings panel unavailable - /ragebar status for diagnostics")
+        print("|cffd9381eOld Angry Man|r settings panel unavailable - /angryman status for diagnostics")
     end
 end

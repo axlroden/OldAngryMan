@@ -1,5 +1,18 @@
 # Old Angry Man
 
+## 4.2.0
+
+- **Edit Mode:** the bar gets its own "Old Angry Man" box in Blizzard's Edit Mode. Drag it to
+  place the bar anywhere on screen instead of on the Personal Resource Display. Click the box for
+  width, height and "Follow the Personal Resource Display" (puts it back). It still shows and
+  hides with the display. `/angryman status` shows where it is.
+- **Folder renamed** from OldAngryManRageBar to OldAngryMan (the zip is OldAngryMan-vX.Y.Z.zip).
+  If the old folder is still installed next to it, Old Angry Man keeps its settings, switches
+  the old copy off and asks you to delete it. Updating through the CurseForge app, settings
+  start from defaults.
+- **One slash command:** `/angryman` (with `status` and `reset`). `/ragebar` and `/energybar`
+  are gone.
+
 ## 4.1.2
 
 - Settings: the left-hand sliders (zone thresholds, swing height) are narrower, so their values

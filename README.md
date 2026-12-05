@@ -19,15 +19,18 @@ and thin swing timers above it. Mana bars are left as they are.
 - **Hide Blizzard's swing bars** if you only want these, and Blizzard's combo points too if
   you like.
 - **Settings with a live preview** - colors, zones, swing bar height and colors, font, outline,
-  text sizes. Size and position come from Edit Mode (the Personal Resource Display).
+  text sizes.
+- **Edit Mode** - the bar sits on the Personal Resource Display's power bar and takes its size
+  from it. In Edit Mode it gets its own "Old Angry Man" box: drag it to put the bar anywhere,
+  click it to set width and height or to put it back on the display.
 
 ## Commands
 
 | Command | |
 |---|---|
-| `/ragebar` (or `/angryman`, `/energybar`) | Open the settings |
-| `/ragebar status` | Print what the addon sees (for bug reports) |
-| `/ragebar reset` | Reset every setting |
+| `/angryman` | Open the settings |
+| `/angryman status` | Print what the addon sees (for bug reports) |
+| `/angryman reset` | Reset every setting |
 
 The Personal Resource Display has to be turned on (Options > Combat, or Edit Mode). That
 setting is per character; the addon tells you at login when it's off.
