@@ -22,7 +22,8 @@ and thin swing timers above it. Mana bars are left as they are.
   text sizes.
 - **Edit Mode** - the bar sits on the Personal Resource Display's power bar and takes its size
   from it. In Edit Mode it gets its own "Old Angry Man" box: drag it to put the bar anywhere,
-  click it to set width and height or to put it back on the display.
+  click it to set width and height or to put it back on the display. The display's health bar
+  and combo points come along, and the health bar can be turned off.
 
 ## Commands
 

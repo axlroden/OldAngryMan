@@ -3,7 +3,7 @@
 --  In Blizzard's Edit Mode the bar gets its own blue box like Blizzard's
 --  frames. Drag it to give the bar a spot of its own, away from the Personal
 --  Resource Display; click it for a small panel (follow the display again,
---  width, height). Out of Edit Mode nothing here runs.
+--  width, height, health bar on / off). Out of Edit Mode nothing here runs.
 --
 --  The bar stays parented to the display, so it still shows and hides with it.
 --  Its spot and size are saved in UIParent units, so the display's own size
@@ -18,6 +18,79 @@ local editing = false
 -- UIParent units -> the bar's own units (it carries the display's scale).
 local function K(f) return UIParent:GetEffectiveScale() / f:GetEffectiveScale() end
 
+-- The display's health bar and class resource (combo points) come along when
+-- the bar has its own spot: health right under it, combo points under that,
+-- both as wide as the bar. Their own anchors and size are kept and put back
+-- when the bar follows the display again. If Blizzard re-anchors one while
+-- it's moved (an Edit Mode change), it's moved back.
+local GAP = 2
+local moved = {}       -- [frame] = { points = {...}, w, h }
+local placing = false
+
+local function CanMove(f)
+    return not (InCombatLockdown() and f.IsProtected and f:IsProtected())
+end
+
+local function Remember(f)
+    if moved[f] then return end
+    local points = {}
+    for i = 1, f:GetNumPoints() or 0 do points[i] = { f:GetPoint(i) } end
+    moved[f] = { points = points, w = f:GetWidth(), h = f:GetHeight() }
+end
+
+local function Restore(f)
+    local saved = moved[f]
+    if not saved or not CanMove(f) then return end
+    placing = true
+    f:ClearAllPoints()
+    for _, p in ipairs(saved.points) do f:SetPoint(unpack(p)) end
+    f:SetSize(saved.w, saved.h)
+    placing = false
+    moved[f] = nil
+end
+
+local function PlaceUnder(f, above)
+    if not CanMove(f) then return end
+    Remember(f)
+    local h = f:GetHeight()
+    placing = true
+    f:ClearAllPoints()
+    f:SetPoint("TOP", above, "BOTTOM", 0, -GAP)
+    f:SetSize(ns.frames.holder:GetWidth(), h)
+    placing = false
+end
+
+local Follow
+local hooked = {}
+local function Hook(f)
+    if hooked[f] then return end
+    hooked[f] = true
+    hooksecurefunc(f, "SetPoint", function() if not placing and moved[f] then Follow() end end)
+end
+
+function Follow()
+    local F, db = ns.frames, ns.db
+    local prd = F and F.prd
+    if not prd then return end
+    local health, class = prd.HealthBarsContainer, prd.ClassFrameContainer
+    local own = db.detached and db.width and db.height
+    if not own then
+        if health then Restore(health) end
+        if class then Restore(class) end
+        return
+    end
+    local above = F.holder
+    if health then
+        Hook(health)
+        PlaceUnder(health, above)
+        if db.showHealth then above = health end
+    end
+    if class then
+        Hook(class)
+        PlaceUnder(class, above)
+    end
+end
+
 function ns.ApplyPosition()
     local F, db = ns.frames, ns.db
     if not F then return end
@@ -30,6 +103,7 @@ function ns.ApplyPosition()
     else
         h:SetAllPoints(F.blizzBar)
     end
+    Follow()
     if ns.RefreshMover then ns.RefreshMover() end
 end
 
@@ -116,7 +190,7 @@ end
 
 local function BuildPopup()
     popup = CreateFrame("Frame", "OldAngryManEditModePanel", UIParent, "BackdropTemplate")
-    popup:SetSize(300, 156)
+    popup:SetSize(300, 184)
     popup:SetFrameStrata("DIALOG")
     popup:SetClampedToScreen(true)
     popup:EnableMouse(true)
@@ -159,6 +233,18 @@ local function BuildPopup()
     local width = Slider(popup, -68, "Width", 40, 600, "width")
     local height = Slider(popup, -98, "Height", 6, 80, "height")
 
+    local health = CreateFrame("CheckButton", nil, popup, "UICheckButtonTemplate")
+    health:SetPoint("TOPLEFT", 8, -122)
+    health:SetSize(26, 26)
+    local htext = health:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    htext:SetPoint("LEFT", health, "RIGHT", 4, 0)
+    htext:SetText("Show Blizzard's health bar")
+    health:SetHitRectInsets(0, -htext:GetStringWidth() - 8, 0, 0)
+    health:SetScript("OnClick", function(self)
+        ns.db.showHealth = self:GetChecked() and true or false
+        ns.ApplyAll()
+    end)
+
     local hint = popup:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
     hint:SetPoint("BOTTOMLEFT", 14, 12)
     hint:SetPoint("RIGHT", -12, 0)
@@ -167,13 +253,14 @@ local function BuildPopup()
     function popup.Refresh()
         local db = ns.db
         follow:SetChecked(not db.detached)
+        health:SetChecked(db.showHealth)
         for _, s in ipairs({ width, height }) do
             local key = s == width and "width" or "height"
             if db[key] then s:SetValue(math.floor(db[key] + 0.5)) end
             if s.SetEnabled then s:SetEnabled(db.detached) end
             s.label:SetAlpha(db.detached and 1 or 0.4)
         end
-        hint:SetText(db.detached and "Drag the blue box to move it."
+        hint:SetText(db.detached and "Drag the blue box to move it. Health and combo points come along."
             or "Size and spot come from the display. Drag the box to place the bar on its own.")
     end
 end

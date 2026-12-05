@@ -2,7 +2,7 @@
 ## Title: Old Angry Man
 ## Notes: Restyles the Personal Resource Display rage or energy bar (centered number, colors by %) with main- and off-hand swing timers above it. /angryman for settings.
 ## Author: axlroden
-## Version: 4.2.0
+## Version: 4.2.1
 ## SavedVariables: OldAngryManRageBarDB
 ## IconTexture: Interface\Icons\Ability_Warrior_InnerRage
 ## X-Category: Combat

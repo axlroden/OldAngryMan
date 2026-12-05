@@ -39,6 +39,7 @@ ns.DEFAULTS = {
     showOffhand = true,
     offhandColor = { 0.95, 0.55, 0.10 },
     showComboPoints = true,       -- Blizzard's combo points on the display (rogue, cat form)
+    showHealth = true,            -- Blizzard's health bar on the display
     -- Position: on the display's power bar unless dragged in Edit Mode. Then
     -- posX / posY (center offset from the screen center) and width / height,
     -- all in UIParent units.
@@ -203,6 +204,20 @@ local function ApplyComboPoints(power)
     end
 end
 
+-- The display's health bar: faded out when turned off (any class).
+local healthHidden = false
+local function ApplyHealth()
+    local hb = prd and prd.HealthBarsContainer
+    if not hb then return end
+    if not ns.db.showHealth then
+        hb:SetAlpha(0)
+        healthHidden = true
+    elseif healthHidden then
+        hb:SetAlpha(1)
+        healthHidden = false
+    end
+end
+
 ---------------------------------- rage / energy ------------------------------
 local function UpdatePower()
     if not holder then return end
@@ -312,7 +327,7 @@ local function Build()
     holder = CreateFrame("Frame", "OldAngryManBarFrame", prd)
     holder:SetAllPoints(blizzBar)
     holder:SetFrameLevel(blizzBar:GetFrameLevel() + 5)
-    ns.frames = { holder = holder, blizzBar = blizzBar, swings = swings }
+    ns.frames = { holder = holder, blizzBar = blizzBar, swings = swings, prd = prd }
 
     powerBox, powerBar = ns.MakeBox(holder)
     powerBox:SetAllPoints(holder)
@@ -353,6 +368,7 @@ function ns.ApplyAll()
             local sc = swingType == OFF_HAND and db.offhandColor or db.swingColor
             s.bar:GetStatusBarTexture():SetVertexColor(sc[1], sc[2], sc[3], 1)
         end
+        ApplyHealth()
         if ns.ApplyPosition then ns.ApplyPosition() end
         LayoutSwings()
         UpdatePower()

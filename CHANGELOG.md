@@ -1,5 +1,12 @@
 # Old Angry Man
 
+## 4.2.1
+
+- When the bar has its own spot (moved in Edit Mode), the display's health bar and combo points
+  come along: health right under the bar, combo points under that, both as wide as the bar.
+  "Follow the Personal Resource Display" puts them back where they were.
+- **Show Blizzard's health bar** on / off, in the settings and in the Edit Mode panel.
+
 ## 4.2.0
 
 - **Edit Mode:** the bar gets its own "Old Angry Man" box in Blizzard's Edit Mode. Drag it to

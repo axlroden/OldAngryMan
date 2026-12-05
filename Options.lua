@@ -375,8 +375,12 @@ local function BuildPanel()
 
     ------------------------------ right: combo points ------------------------
     y = y - 46
-    Header(panel, "Combo points", RIGHT_X, y)
+    Header(panel, "Personal Resource Display", RIGHT_X, y)
     y = y - 30
+    Checkbox(panel, RIGHT_X, y, "Show Blizzard's health bar",
+        function() return db().showHealth end,
+        function(v) db().showHealth = v; Changed() end)
+    y = y - 28
     Checkbox(panel, RIGHT_X, y, "Show Blizzard's combo points",
         function() return db().showComboPoints end,
         function(v) db().showComboPoints = v; Changed() end)
