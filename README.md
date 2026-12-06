@@ -4,8 +4,8 @@
 
 A cleaner rage or energy bar for **WoW Forever**, with swing timers on top.
 
-Old Angry Man restyles Blizzard's Personal Resource Display power bar for warriors, rogues and
-druids (bear and cat form): a flat bar with the number in the middle, colored by how full it is,
+Old Angry Man restyles the power bar of **EllesmereUI Resource Bars** or of Blizzard's Personal
+Resource Display for warriors, rogues and druids (bear and cat form): a flat bar with the number in the middle, colored by how full it is,
 and thin swing timers above it. Mana bars are left as they are.
 
 ## Features
@@ -20,10 +20,12 @@ and thin swing timers above it. Mana bars are left as they are.
   you like.
 - **Settings with a live preview** - colors, zones, swing bar height and colors, font, outline,
   text sizes.
-- **Edit Mode** - the bar sits on the Personal Resource Display's power bar and takes its size
-  from it. In Edit Mode it gets its own "Old Angry Man" box: drag it to put the bar anywhere,
+- **EllesmereUI** - with Ellesmere's power bar turned on, Old Angry Man sits on it and takes its
+  spot and size, so the Personal Resource Display isn't needed. Otherwise it uses the display.
+- **Edit Mode** - the bar sits on that power bar and takes its size from it. In Edit Mode it gets its own "Old Angry Man" box: drag it to put the bar anywhere,
   click it to set width and height or to put it back on the display. The display's health bar
-  and combo points come along, and the health bar can be turned off.
+  and combo points come along, and the health bar can be turned off. The swing timers can get a
+  spot of their own, with their own box to drag.
 
 ## Commands
 
@@ -33,8 +35,8 @@ and thin swing timers above it. Mana bars are left as they are.
 | `/angryman status` | Print what the addon sees (for bug reports) |
 | `/angryman reset` | Reset every setting |
 
-The Personal Resource Display has to be turned on (Options > Combat, or Edit Mode). That
-setting is per character; the addon tells you at login when it's off.
+Without EllesmereUI's power bar, the Personal Resource Display has to be turned on (Options >
+Combat, or Edit Mode). That setting is per character; the addon tells you at login when it's off.
 
 ## License
 

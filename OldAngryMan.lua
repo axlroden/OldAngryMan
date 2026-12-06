@@ -6,11 +6,15 @@
 --    * thin main-hand swing timer above it, time remaining on the right,
 --      and an off-hand one above that while you dual wield
 --
---  Our bars sit exactly over PersonalResourceDisplayFrame.PowerBar (same size
---  and position, set in Edit Mode) and are parented to the display, so they
---  show and hide with it. Dragging the bar in Edit Mode gives it a spot of its
---  own (EditMode.lua). Blizzard's power bar is faded out only while it
---  shows rage or energy; mana looks normal.
+--  Our bars sit exactly over a power bar we take the spot and size from (the
+--  "base"), and show and hide with it:
+--    * EllesmereUI Resource Bars' power bar (ERB_PrimaryBar) while that addon
+--      is loaded with its power bar turned on, so the display isn't needed;
+--    * else PersonalResourceDisplayFrame.PowerBar (spot and size set in Edit
+--      Mode), parented to the display.
+--  The base is faded out only while we show rage or energy; mana looks
+--  normal. Dragging the bar in Edit Mode gives it a spot of its own, and the
+--  swing timers can have one of their own too (EditMode.lua).
 --
 --  Power can be "secret" on this client, so the bar value and number are passed
 --  straight to the widgets (allowed for secrets) and the color comes from a
@@ -46,6 +50,13 @@ ns.DEFAULTS = {
     detached = false,
     posX = 0,
     posY = -150,
+    -- Swing timers: above the bar, or (swingDetached) a spot of their own:
+    -- swingX / swingY = bottom-center offset from the screen center, swingWidth,
+    -- UIParent units.
+    swingDetached = false,
+    swingX = 0,
+    swingY = -110,
+    useEllesmere = true,          -- sit on EllesmereUI's power bar when it's on
 }
 
 local SWING_GAP = 2
@@ -150,8 +161,10 @@ local function GetCurve()
 end
 
 ------------------------------------ state ------------------------------------
-local prd, blizzBar          -- PersonalResourceDisplayFrame and its PowerBar
+local prd                    -- PersonalResourceDisplayFrame (may be absent)
+local base, baseKind         -- the bar we sit on; "prd" or "ellesmere"
 local holder, powerBox, powerBar, powerText
+local swingHolder            -- holds the swing bars: above the bar or on its own
 local swings = {}            -- [swing type] = { box, bar, text, endT, dur }
 local hasOffhand = false     -- last plain answer: an off-hand weapon that swings
 local lastReason = "not set up yet"
@@ -171,6 +184,94 @@ end
 local function PRDEnabled()
     local v = GetCVar and GetCVar("nameplateShowSelf")
     return v == nil or v ~= "0"
+end
+
+------------------------------------ base -------------------------------------
+-- EllesmereUI Resource Bars' power bar, while that addon has it turned on.
+-- It always exists once built (at zero alpha when off or spec-disabled), so
+-- its own setting is what tells "on" apart.
+local function EllesmereBar()
+    local bar, cfgFn = _G.ERB_PrimaryBar, _G._ERB_ResolvePowerCfg
+    if not (bar and type(cfgFn) == "function") then return nil end
+    local ok, cfg = pcall(cfgFn)
+    if not ok or type(cfg) ~= "table" or cfg.enabled == false then return nil end
+    return bar
+end
+
+local function ChooseBase()
+    local eb = ns.db.useEllesmere and EllesmereBar()
+    if eb then return eb, "ellesmere" end
+    prd = prd or _G.PersonalResourceDisplayFrame
+    if prd and prd.PowerBar then return prd.PowerBar, "prd" end
+end
+
+-- Fading the base while ours shows. Blizzard's bar: just its alpha. Ellesmere
+-- sets its bar's alpha itself (visibility options, spec disabled, hidden
+-- while a class resource shows): we keep the alpha it asks for on our bar and
+-- hold its own at 0 while ours replaces it.
+local faded = {}             -- [base] = true while we hold it at 0
+local wanted = {}            -- [Ellesmere bar] = the alpha Ellesmere asked for
+local settingAlpha = false
+local alphaHooked = {}
+
+local function SetBaseAlpha(b, a)
+    settingAlpha = true
+    b:SetAlpha(a)
+    settingAlpha = false
+end
+
+local function HookEllesmere(b)
+    if alphaHooked[b] then return end
+    alphaHooked[b] = true
+    wanted[b] = b:GetAlpha()
+    hooksecurefunc(b, "SetAlpha", function(self, a)
+        if settingAlpha then return end
+        wanted[self] = a
+        if base == self and holder then holder:SetAlpha(a) end
+        if faded[self] then SetBaseAlpha(self, 0) end
+    end)
+end
+
+local function Fade(b, on)
+    if not b or (faded[b] or false) == on then return end
+    faded[b] = on or nil
+    if wanted[b] ~= nil then
+        SetBaseAlpha(b, on and 0 or wanted[b])
+    else
+        b:SetAlpha(on and 0 or 1)
+    end
+end
+
+local UpdatePower
+local shownHooked = {}
+-- Pick the base again (Ellesmere's power bar turned on / off, addon loaded
+-- late) and move onto it. Cheap when nothing changed.
+local function Rebase()
+    if not holder then return end
+    local b, kind = ChooseBase()
+    if b == base then return end
+    Fade(base, false)
+    base, baseKind = b, kind
+    ns.frames.base, ns.frames.baseKind, ns.frames.prd = b, kind, prd
+    if not b then holder:Hide(); return end
+    if kind == "ellesmere" then HookEllesmere(b) end
+    if not shownHooked[b] then
+        shownHooked[b] = true
+        b:HookScript("OnShow", function() if UpdatePower then UpdatePower() end end)
+        b:HookScript("OnHide", function() if UpdatePower then UpdatePower() end end)
+    end
+    -- On the display we're its child (show / hide with it); on Ellesmere we
+    -- join its bar's parent, as the bar itself gets faded.
+    holder:SetParent(kind == "prd" and prd or b:GetParent() or UIParent)
+    holder:SetFrameStrata(b:GetFrameStrata())
+    holder:SetFrameLevel(b:GetFrameLevel() + 5)
+    holder:SetAlpha(kind == "ellesmere" and (wanted[b] or 1) or 1)
+    if ns.ApplyPosition then ns.ApplyPosition() end
+end
+
+function ns.BaseName()
+    if baseKind == "ellesmere" then return "EllesmereUI's power bar" end
+    return "the Personal Resource Display"
 end
 
 function ns.MakeBox(parent)
@@ -219,13 +320,15 @@ local function ApplyHealth()
 end
 
 ---------------------------------- rage / energy ------------------------------
-local function UpdatePower()
+function UpdatePower()
     if not holder then return end
+    Rebase()
     local power = ShownPower()
     ApplyComboPoints(power)
-    holder:SetShown(power ~= nil and blizzBar:IsShown())
-    -- Fade Blizzard's own bar only while ours replaces it.
-    blizzBar:SetAlpha(power and 0 or 1)
+    if not base then holder:Hide(); lastReason = "no power bar to sit on"; return end
+    holder:SetShown(power ~= nil and base:IsShown())
+    -- Fade the base only while ours replaces it.
+    Fade(base, power ~= nil)
     if not power then lastReason = "not showing rage or energy"; return end
     local name = power == RAGE and "rage" or "energy"
 
@@ -293,6 +396,8 @@ local function LayoutSwings()
     local ohOn = db.showSwing and db.showOffhand and hasOffhand
     oh.box:SetShown(ohOn)
     if not ohOn and oh.endT then StopSwing(oh) end
+    -- Main hand at the bottom, off hand above it: the holder grows upward.
+    swingHolder:SetHeight(db.swingHeight + (ohOn and (SWING_GAP + db.swingHeight) or 0))
     if ns.RefreshMover then ns.RefreshMover() end
 end
 
@@ -307,9 +412,14 @@ end
 
 ------------------------------------ build ------------------------------------
 local function MakeSwing(anchor, swingType)
-    local box, bar = ns.MakeBox(holder)
-    box:SetPoint("BOTTOMLEFT", anchor, "TOPLEFT", 0, SWING_GAP)
-    box:SetPoint("BOTTOMRIGHT", anchor, "TOPRIGHT", 0, SWING_GAP)
+    local box, bar = ns.MakeBox(swingHolder)
+    if anchor then
+        box:SetPoint("BOTTOMLEFT", anchor, "TOPLEFT", 0, SWING_GAP)
+        box:SetPoint("BOTTOMRIGHT", anchor, "TOPRIGHT", 0, SWING_GAP)
+    else
+        box:SetPoint("BOTTOMLEFT", swingHolder, "BOTTOMLEFT", 0, 0)
+        box:SetPoint("BOTTOMRIGHT", swingHolder, "BOTTOMRIGHT", 0, 0)
+    end
     local text = bar:CreateFontString(nil, "OVERLAY")
     text:SetPoint("RIGHT", bar, "RIGHT", -1, 0)
     local s = { box = box, bar = bar, text = text }
@@ -318,35 +428,45 @@ local function MakeSwing(anchor, swingType)
     return s
 end
 
-local function Build()
-    if holder then return true end
-    prd = _G.PersonalResourceDisplayFrame
-    blizzBar = prd and prd.PowerBar
-    if not blizzBar then lastReason = "PersonalResourceDisplayFrame.PowerBar not found"; return false end
+-- Keep in step with Blizzard's display when it's there: its power updates and
+-- power-type changes. (Its bar being shown / hidden is hooked in Rebase.)
+local displayHooked = false
+local function HookDisplay()
+    prd = prd or _G.PersonalResourceDisplayFrame
+    if displayHooked or not prd then return end
+    displayHooked = true
+    if prd.UpdatePower then hooksecurefunc(prd, "UpdatePower", UpdatePower) end
+    if prd.UpdatePowerBar then hooksecurefunc(prd, "UpdatePowerBar", UpdatePower) end
+end
 
-    holder = CreateFrame("Frame", "OldAngryManBarFrame", prd)
-    holder:SetAllPoints(blizzBar)
-    holder:SetFrameLevel(blizzBar:GetFrameLevel() + 5)
-    ns.frames = { holder = holder, blizzBar = blizzBar, swings = swings, prd = prd }
+local function Build()
+    if holder then
+        HookDisplay()
+        return true
+    end
+    if not ChooseBase() then lastReason = "no power bar found (Personal Resource Display or EllesmereUI)"; return false end
+
+    holder = CreateFrame("Frame", "OldAngryManBarFrame", UIParent)
+    ns.frames = { holder = holder, swings = swings }
 
     powerBox, powerBar = ns.MakeBox(holder)
     powerBox:SetAllPoints(holder)
     powerText = powerBar:CreateFontString(nil, "OVERLAY")
     powerText:SetPoint("CENTER", powerBar, "CENTER", 0, 0)
 
-    -- Main hand right above the bar, off hand above that.
-    local mh = MakeSwing(powerBox, MAIN_HAND)
+    -- Swing bars: main hand at the bottom of their holder, off hand above it.
+    -- The holder sits right above the bar unless moved on its own; it's our
+    -- bar's child either way, so it shows and hides with it.
+    swingHolder = CreateFrame("Frame", "OldAngryManSwingFrame", holder)
+    ns.frames.swingHolder, ns.frames.powerBox = swingHolder, powerBox
+    local mh = MakeSwing(nil, MAIN_HAND)
     MakeSwing(mh.box, OFF_HAND)
     ReadOffhand()
 
-    -- Keep in step with Blizzard: its power updates, power-type changes and
-    -- the power bar being shown/hidden (Edit Mode "Hide Power").
-    if prd.UpdatePower then hooksecurefunc(prd, "UpdatePower", UpdatePower) end
-    if prd.UpdatePowerBar then hooksecurefunc(prd, "UpdatePowerBar", UpdatePower) end
-    blizzBar:HookScript("OnShow", UpdatePower)
-    blizzBar:HookScript("OnHide", UpdatePower)
+    HookDisplay()
     if ns.HookEditMode then ns.HookEditMode() end
 
+    Rebase()
     ns.ApplyAll()
     return true
 end
@@ -385,7 +505,7 @@ function ns.PrintStatus()
     local tag = "|cffd9381eOld Angry Man|r"
     local pt = prd and prd.powerType
     local ut = UnitPowerType("player")
-    print(tag, "attached:", tostring(holder ~= nil),
+    print(tag, "attached:", tostring(holder ~= nil) .. (base and (" to " .. ns.BaseName()) or ""),
         "| shown:", tostring(holder and holder:IsVisible()),
         "| prd.powerType:", issecret(pt) and "secret" or tostring(pt),
         "| UnitPowerType:", issecret(ut) and "secret" or tostring(ut))
@@ -395,6 +515,7 @@ function ns.PrintStatus()
     end
     print(tag, "Personal Resource Display:", PRDEnabled() and "on" or "OFF (Options > Combat)",
         "| display shown:", tostring(prd and prd:IsShown()),
+        "| EllesmereUI power bar:", EllesmereBar() and "on" or "off / not loaded",
         "| position:", ns.PositionStatus and ns.PositionStatus() or "?")
     print(tag, lastReason, "| off hand weapon:", tostring(hasOffhand),
         "| Blizzard swing bars found:", #blizz > 0 and table.concat(blizz, ", ") or "none")
@@ -465,11 +586,11 @@ ev:SetScript("OnEvent", function(_, event, a1, a2)
             announced = true
             OldCopy()
             print("|cffd9381eOld Angry Man|r loaded - "
-                .. (holder and "attached to the Personal Resource Display" or "Personal Resource Display NOT found")
+                .. (base and ("attached to " .. ns.BaseName()) or "no power bar found to attach to")
                 .. ". /angryman for settings.")
             -- The bar lives on the display: with it switched off nothing shows.
             -- The setting is per character, so a new character can start with it off.
-            if holder and ShownPower() and not PRDEnabled() then
+            if baseKind == "prd" and ShownPower() and not PRDEnabled() then
                 print("|cffd9381eOld Angry Man|r the Personal Resource Display is turned off on this character,"
                     .. " so the bar can't show. Turn it on in Options > Combat > Personal Resource Display.")
             end

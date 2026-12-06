@@ -1,5 +1,16 @@
 # Old Angry Man
 
+## 4.3.0
+
+- **EllesmereUI:** with EllesmereUI Resource Bars loaded and its power bar turned on, Old Angry
+  Man sits on that bar instead of the Personal Resource Display. It takes the bar's spot and size,
+  draws its own colors and number over it, and shows, hides and fades with it. Mana and other
+  power types show Ellesmere's own bar. If you turn Ellesmere's power bar off, Old Angry Man goes
+  back to the display. You can turn this off in the settings under "Placement".
+- **Swing timers on their own:** tick "On their own spot" in the settings, or "Swing timers on
+  their own" in the Edit Mode panel. In Edit Mode they then get a "Swing timers" box to drag, and
+  the panel has their width. Untick it to put them back on top of the bar.
+
 ## 4.2.1
 
 - When the bar has its own spot (moved in Edit Mode), the display's health bar and combo points

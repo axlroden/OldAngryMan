@@ -259,7 +259,7 @@ local function BuildPanel()
     local sub = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
     sub:SetTextColor(0.7, 0.7, 0.7)
-    sub:SetText("Restyles the Personal Resource Display rage / energy bar. Move it in Edit Mode (drag the Old Angry Man box).")
+    sub:SetText("Restyles the rage / energy bar of EllesmereUI or the Personal Resource Display. Move it in Edit Mode.")
 
     BuildPreview(panel, -66)
 
@@ -336,6 +336,13 @@ local function BuildPanel()
     Checkbox(panel, LEFT_X, y, "Hide Blizzard's swing bars",
         function() return db().hideBlizzardSwing end,
         function(v) db().hideBlizzardSwing = v; Changed() end)
+    y = y - 28
+    Checkbox(panel, LEFT_X, y, "On their own spot (drag them in Edit Mode)",
+        function() return db().swingDetached end,
+        function(v)
+            if v and ns.frames and ns.DetachSwingsInPlace then ns.DetachSwingsInPlace() else db().swingDetached = v end
+            Changed()
+        end)
 
     ------------------------------ right: text --------------------------------
     y = -180
@@ -373,8 +380,16 @@ local function BuildPanel()
         function(r, g, b) db().textColor = { r, g, b }; Changed() end)
     Label(panel, "Text color", RIGHT_X + 34, y - 5)
 
-    ------------------------------ right: combo points ------------------------
+    ------------------------------ right: placement ---------------------------
     y = y - 46
+    Header(panel, "Placement", RIGHT_X, y)
+    y = y - 30
+    Checkbox(panel, RIGHT_X, y, "Sit on EllesmereUI's power bar when it's on",
+        function() return db().useEllesmere end,
+        function(v) db().useEllesmere = v; Changed() end)
+
+    ------------------------------ right: combo points ------------------------
+    y = y - 40
     Header(panel, "Personal Resource Display", RIGHT_X, y)
     y = y - 30
     Checkbox(panel, RIGHT_X, y, "Show Blizzard's health bar",
