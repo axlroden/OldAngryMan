@@ -13,8 +13,13 @@
 --    * else PersonalResourceDisplayFrame.PowerBar (spot and size set in Edit
 --      Mode), parented to the display.
 --  The base is faded out only while we show rage or energy; mana looks
---  normal. Dragging the bar in Edit Mode gives it a spot of its own, and the
---  swing timers can have one of their own too (EditMode.lua).
+--  normal. On the display, dragging the bar in Edit Mode gives it a spot of
+--  its own, and the swing timers can have one of their own too (EditMode.lua).
+--
+--  On EllesmereUI that one toggle is all: we only color its power bar.
+--  Ellesmere places and sizes it (its own unlock mode) and has its own swing
+--  timer, so ours stay hidden, Blizzard's swing bars and the display are left
+--  alone, and Edit Mode shows no box.
 --
 --  Power can be "secret" on this client, so the bar value and number are passed
 --  straight to the widgets (allowed for secrets) and the color comes from a
@@ -56,7 +61,7 @@ ns.DEFAULTS = {
     swingDetached = false,
     swingX = 0,
     swingY = -110,
-    useEllesmere = true,          -- sit on EllesmereUI's power bar when it's on
+    useEllesmere = true,          -- color EllesmereUI's power bar when it's on (and nothing else)
 }
 
 local SWING_GAP = 2
@@ -266,13 +271,16 @@ local function Rebase()
     holder:SetFrameStrata(b:GetFrameStrata())
     holder:SetFrameLevel(b:GetFrameLevel() + 5)
     holder:SetAlpha(kind == "ellesmere" and (wanted[b] or 1) or 1)
-    if ns.ApplyPosition then ns.ApplyPosition() end
+    if ns.OnBaseChanged then ns.OnBaseChanged() end
 end
 
 function ns.BaseName()
     if baseKind == "ellesmere" then return "EllesmereUI's power bar" end
     return "the Personal Resource Display"
 end
+
+-- On EllesmereUI's bar we only color it; everything else is Ellesmere's.
+function ns.OnEllesmere() return baseKind == "ellesmere" end
 
 function ns.MakeBox(parent)
     local f = CreateFrame("Frame", nil, parent, "BackdropTemplate")
@@ -295,7 +303,7 @@ local comboHidden = false
 local function ApplyComboPoints(power)
     local cf = prd and prd.ClassFrameContainer
     if not cf then return end
-    local hide = power == ENERGY and not ns.db.showComboPoints
+    local hide = power == ENERGY and not ns.db.showComboPoints and baseKind ~= "ellesmere"
     if hide then
         cf:SetAlpha(0)
         comboHidden = true
@@ -310,7 +318,7 @@ local healthHidden = false
 local function ApplyHealth()
     local hb = prd and prd.HealthBarsContainer
     if not hb then return end
-    if not ns.db.showHealth then
+    if not ns.db.showHealth and baseKind ~= "ellesmere" then
         hb:SetAlpha(0)
         healthHidden = true
     elseif healthHidden then
@@ -392,8 +400,10 @@ local function LayoutSwings()
     local mh, oh = swings[MAIN_HAND], swings[OFF_HAND]
     if not mh then return end
     local db = ns.db
-    mh.box:SetShown(db.showSwing)
-    local ohOn = db.showSwing and db.showOffhand and hasOffhand
+    local on = db.showSwing and baseKind ~= "ellesmere"
+    mh.box:SetShown(on)
+    if not on and mh.endT then StopSwing(mh) end
+    local ohOn = on and db.showOffhand and hasOffhand
     oh.box:SetShown(ohOn)
     if not ohOn and oh.endT then StopSwing(oh) end
     -- Main hand at the bottom, off hand above it: the holder grows upward.
@@ -402,12 +412,35 @@ local function LayoutSwings()
 end
 
 -- Blizzard's own swing bars (Blizzard_SwingTimer); only the ones that exist.
+-- Faded while ours replace them, so not on EllesmereUI; put back only if we
+-- faded them.
 local BLIZZ_SWING = { "SwingTimerMainHandFrame", "SwingTimerOffHandFrame" }
+local blizzHidden = {}
 local function ApplyBlizzardSwing()
+    local hide = ns.db.hideBlizzardSwing and baseKind ~= "ellesmere"
     for _, name in ipairs(BLIZZ_SWING) do
         local f = _G[name]
-        if f then f:SetAlpha(ns.db.hideBlizzardSwing and 0 or 1) end
+        if f then
+            if hide then
+                f:SetAlpha(0)
+                blizzHidden[f] = true
+            elseif blizzHidden[f] then
+                f:SetAlpha(1)
+                blizzHidden[f] = nil
+            end
+        end
     end
+end
+
+-- The base switched (EllesmereUI's power bar turned on / off, addon loaded
+-- late): spot, swing timers, Blizzard's swing bars and the display's parts
+-- all depend on which one it is.
+function ns.OnBaseChanged()
+    if ns.ApplyPosition then ns.ApplyPosition() end
+    ApplyHealth()
+    LayoutSwings()
+    ApplyBlizzardSwing()
+    if ns.RefreshOptions then ns.RefreshOptions() end
 end
 
 ------------------------------------ build ------------------------------------
@@ -495,6 +528,7 @@ function ns.ApplyAll()
     end
     ApplyBlizzardSwing()
     if ns.RefreshPreview then ns.RefreshPreview() end
+    if ns.RefreshOptions then ns.RefreshOptions() end
 end
 
 function ns.PrintStatus()
@@ -563,7 +597,7 @@ ev:SetScript("OnEvent", function(_, event, a1, a2)
     if not ns.db then return end
     if event == "PLAYER_SWING" then
         -- a1 = swing duration, a2 = swing type (main hand / off hand / ranged)
-        if issecret(a1) or issecret(a2) or not ns.db.showSwing then return end
+        if issecret(a1) or issecret(a2) or not ns.db.showSwing or baseKind == "ellesmere" then return end
         if a2 == OFF_HAND then
             if not ns.db.showOffhand then return end
             if not hasOffhand then hasOffhand = true; LayoutSwings() end

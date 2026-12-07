@@ -1,5 +1,15 @@
 # Old Angry Man
 
+## 4.3.1
+
+- **EllesmereUI is one toggle now:** with Ellesmere's power bar on, Old Angry Man only colors it.
+  Ellesmere places and sizes the bar (in its own unlock mode), and Old Angry Man's swing timers,
+  Edit Mode box, hiding of Blizzard's swing bars and Personal Resource Display options stay out of
+  the way (greyed out in the settings). For swing timers, turn on EllesmereUI > Resource Bars >
+  Swing Timer. Turn the toggle off, or turn off Ellesmere's power bar, and everything comes back
+  as you had it.
+- Blizzard's swing bars and health bar are only put back when Old Angry Man was the one hiding them.
+
 ## 4.3.0
 
 - **EllesmereUI:** with EllesmereUI Resource Bars loaded and its power bar turned on, Old Angry

@@ -1,11 +1,15 @@
 -------------------------------------------------------------------------------
 --  Old Angry Man - Edit Mode
 --  In Blizzard's Edit Mode the bar gets its own blue box like Blizzard's
---  frames. Drag it to give the bar a spot of its own, away from the power bar
---  it sits on (the Personal Resource Display's or EllesmereUI's); click it for
---  a small panel (follow that bar again, width, height, swing timers on their
---  own, health bar on / off). With the swing timers on their own they get a
---  second box to drag. Out of Edit Mode nothing here runs.
+--  frames. Drag it to give the bar a spot of its own, away from the Personal
+--  Resource Display's power bar; click it for a small panel (follow the
+--  display again, width, height, swing timers on their own, health bar on /
+--  off). With the swing timers on their own they get a second box to drag.
+--  Out of Edit Mode nothing here runs.
+--
+--  On EllesmereUI's power bar none of this applies: the bar always covers
+--  Ellesmere's (moved in Ellesmere's own unlock mode), so no box shows and the
+--  saved spot is kept for when the display is the base again.
 --
 --  The bar stays parented where it was, so it still shows and hides with the
 --  bar it sits on; the swing timers stay our bar's children. Spots and sizes
@@ -115,7 +119,7 @@ function ns.ApplyPosition()
     if not F then return end
     local h = F.holder
     h:ClearAllPoints()
-    if db.detached and db.width and db.height then
+    if F.baseKind ~= "ellesmere" and db.detached and db.width and db.height then
         local k = K(h)
         h:SetSize(db.width * k, db.height * k)
         h:SetPoint("CENTER", UIParent, "CENTER", db.posX * k, db.posY * k)
@@ -166,7 +170,8 @@ function ns.RefreshMover()
     if not (mover and editing) then return end
     local F, db = ns.frames, ns.db
     local h = F and F.holder
-    if not (h and h:IsVisible()) then
+    if not (h and h:IsVisible()) or F.baseKind == "ellesmere" then
+        if popup then popup:Hide() end
         mover:Hide()
         if swingMover then swingMover:Hide() end
         return
@@ -442,6 +447,9 @@ end
 
 function ns.PositionStatus()
     local db = ns.db
+    if ns.frames and ns.frames.baseKind == "ellesmere" then
+        return "on EllesmereUI's power bar (Ellesmere places it)"
+    end
     local s
     if db.detached and db.width then
         s = ("own spot (%d, %d), %dx%d"):format(db.posX, db.posY, db.width, db.height)

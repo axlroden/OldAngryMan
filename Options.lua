@@ -8,6 +8,13 @@ local ADDON, ns = ...
 local TITLE = "Old Angry Man"
 local panel, category
 local controls = {}          -- each has :Refresh() to re-read the db
+-- Widgets that don't apply on EllesmereUI's power bar (swing timers, the
+-- display's parts): greyed out while it's the base.
+local displayOnly, grouping = {}, nil
+local function Group(w)
+    if grouping then grouping[#grouping + 1] = w end
+    return w
+end
 
 local LEFT_X, RIGHT_X = 16, 340
 local SLIDER_W = 190
@@ -32,7 +39,7 @@ local function Label(parent, text, x, y, template)
     local fs = parent:CreateFontString(nil, "ARTWORK", template or "GameFontHighlight")
     fs:SetPoint("TOPLEFT", x, y)
     fs:SetText(text)
-    return fs
+    return Group(fs)
 end
 
 local function Slider(parent, x, y, minV, maxV, step, fmt, get, set, width)
@@ -50,7 +57,7 @@ local function Slider(parent, x, y, minV, maxV, step, fmt, get, set, width)
     end, s)
     s.Refresh = function() s:SetValue(get()) end
     controls[#controls + 1] = s
-    return s
+    return Group(s)
 end
 
 local function Checkbox(parent, x, y, text, get, set)
@@ -68,7 +75,7 @@ local function Checkbox(parent, x, y, text, get, set)
     end)
     cb.Refresh = function() cb:SetChecked(get()) end
     controls[#controls + 1] = cb
-    return cb
+    return Group(cb)
 end
 
 local function Swatch(parent, x, y, getColor, setColor)
@@ -111,7 +118,7 @@ local function Swatch(parent, x, y, getColor, setColor)
         })
     end)
     controls[#controls + 1] = btn
-    return btn
+    return Group(btn)
 end
 
 local function Dropdown(parent, x, y, width, getOptions, get, set)
@@ -137,6 +144,26 @@ local function Changed()
     ns.ApplyAll()
 end
 
+local ellesmereNote
+function ns.RefreshOptions()
+    if not panel then return end
+    local onE = ns.OnEllesmere and ns.OnEllesmere()
+    for _, w in ipairs(displayOnly) do
+        if w.SetEnabled then w:SetEnabled(not onE) end
+        w:SetAlpha(onE and 0.4 or 1)
+    end
+    if ellesmereNote then
+        if onE then
+            ellesmereNote:SetText("|cff66ff66On:|r only colors Ellesmere's power bar. Ellesmere moves it"
+                .. " and has the swing timer (Resource Bars > Swing Timer).")
+        elseif not ns.db.useEllesmere then
+            ellesmereNote:SetText("Off: using the Personal Resource Display.")
+        else
+            ellesmereNote:SetText("EllesmereUI's power bar isn't on, so the Personal Resource Display is used.")
+        end
+    end
+end
+
 -------------------------------- preview --------------------------------------
 local preview = {}
 
@@ -155,7 +182,8 @@ function ns.RefreshPreview()
     preview.rageText:SetText(pct)
 
     preview.swingBox:SetHeight(db.swingHeight)
-    preview.swingBox:SetShown(db.showSwing)
+    local swingOn = db.showSwing and not (ns.OnEllesmere and ns.OnEllesmere())
+    preview.swingBox:SetShown(swingOn)
     local sc = db.swingColor
     preview.swingBar:GetStatusBarTexture():SetVertexColor(sc[1], sc[2], sc[3], 1)
     preview.swingText:SetFont(font, db.swingFontSize, outline)
@@ -163,7 +191,7 @@ function ns.RefreshPreview()
     preview.swingText:SetShown(db.showSwingText)
 
     preview.ohBox:SetHeight(db.swingHeight)
-    preview.ohBox:SetShown(db.showSwing and db.showOffhand)
+    preview.ohBox:SetShown(swingOn and db.showOffhand)
     local oc = db.offhandColor
     preview.ohBar:GetStatusBarTexture():SetVertexColor(oc[1], oc[2], oc[3], 1)
     preview.ohText:SetFont(font, db.swingFontSize, outline)
@@ -259,7 +287,7 @@ local function BuildPanel()
     local sub = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
     sub:SetTextColor(0.7, 0.7, 0.7)
-    sub:SetText("Restyles the rage / energy bar of EllesmereUI or the Personal Resource Display. Move it in Edit Mode.")
+    sub:SetText("Colors EllesmereUI's rage / energy bar, or restyles the Personal Resource Display's (move it in Edit Mode).")
 
     BuildPreview(panel, -66)
 
@@ -306,6 +334,7 @@ local function BuildPanel()
 
     ------------------------------ left: swing --------------------------------
     y = y - 52
+    grouping = displayOnly
     Header(panel, "Swing timer", LEFT_X, y)
     y = y - 30
     Checkbox(panel, LEFT_X, y, "Show swing timer above the bar",
@@ -343,6 +372,7 @@ local function BuildPanel()
             if v and ns.frames and ns.DetachSwingsInPlace then ns.DetachSwingsInPlace() else db().swingDetached = v end
             Changed()
         end)
+    grouping = nil
 
     ------------------------------ right: text --------------------------------
     y = -180
@@ -380,16 +410,22 @@ local function BuildPanel()
         function(r, g, b) db().textColor = { r, g, b }; Changed() end)
     Label(panel, "Text color", RIGHT_X + 34, y - 5)
 
-    ------------------------------ right: placement ---------------------------
+    ------------------------------ right: EllesmereUI -------------------------
     y = y - 46
-    Header(panel, "Placement", RIGHT_X, y)
+    Header(panel, "EllesmereUI", RIGHT_X, y)
     y = y - 30
-    Checkbox(panel, RIGHT_X, y, "Sit on EllesmereUI's power bar when it's on",
+    Checkbox(panel, RIGHT_X, y, "Use EllesmereUI's power bar when it's on",
         function() return db().useEllesmere end,
         function(v) db().useEllesmere = v; Changed() end)
+    ellesmereNote = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    ellesmereNote:SetPoint("TOPLEFT", RIGHT_X, y - 26)
+    ellesmereNote:SetWidth(300)
+    ellesmereNote:SetJustifyH("LEFT")
+    ellesmereNote:SetTextColor(0.75, 0.75, 0.75)
 
     ------------------------------ right: combo points ------------------------
-    y = y - 40
+    y = y - 62
+    grouping = displayOnly
     Header(panel, "Personal Resource Display", RIGHT_X, y)
     y = y - 30
     Checkbox(panel, RIGHT_X, y, "Show Blizzard's health bar",
@@ -399,6 +435,7 @@ local function BuildPanel()
     Checkbox(panel, RIGHT_X, y, "Show Blizzard's combo points",
         function() return db().showComboPoints end,
         function(v) db().showComboPoints = v; Changed() end)
+    grouping = nil
 
     ------------------------------ reset --------------------------------------
     local reset = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
@@ -408,6 +445,7 @@ local function BuildPanel()
     reset:SetScript("OnClick", function()
         ns.ResetDB()
         for _, c in ipairs(controls) do c.Refresh() end
+        ns.RefreshOptions()
     end)
 
     local status = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
@@ -418,6 +456,7 @@ local function BuildPanel()
     panel:SetScript("OnShow", function()
         for _, c in ipairs(controls) do c.Refresh() end
         ns.RefreshPreview()
+        ns.RefreshOptions()
     end)
 
     category = Settings.RegisterCanvasLayoutCategory(panel, TITLE)
