@@ -127,6 +127,7 @@ function ns.ApplyPosition()
         h:SetAllPoints(F.base)
     end
     ApplySwingPosition()
+    if ns.PlaceTotems then ns.PlaceTotems() end
     Follow()
     if ns.RefreshMover then ns.RefreshMover() end
 end

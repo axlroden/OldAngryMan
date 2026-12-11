@@ -16,7 +16,8 @@
 --  normal. On the display, dragging the bar in Edit Mode gives it a spot of
 --  its own, and the swing timers can have one of their own too (EditMode.lua).
 --
---  On EllesmereUI that one toggle is all: we only color its power bar.
+--  On EllesmereUI that one toggle is all: we only color its power bar (and
+--  put the totem icons above it, Totems.lua).
 --  Ellesmere places and sizes it (its own unlock mode) and has its own swing
 --  timer, so ours stay hidden, Blizzard's swing bars and the display are left
 --  alone, and Edit Mode shows no box.
@@ -49,6 +50,9 @@ ns.DEFAULTS = {
     offhandColor = { 0.95, 0.55, 0.10 },
     showComboPoints = true,       -- Blizzard's combo points on the display (rogue, cat form)
     showHealth = true,            -- Blizzard's health bar on the display
+    showTotems = true,            -- the totem buffs on you, above the bar (Totems.lua)
+    totemSize = 20,
+    totemGap  = 4,
     -- Position: on the display's power bar unless dragged in Edit Mode. Then
     -- posX / posY (center offset from the screen center) and width / height,
     -- all in UIParent units.
@@ -408,6 +412,7 @@ local function LayoutSwings()
     if not ohOn and oh.endT then StopSwing(oh) end
     -- Main hand at the bottom, off hand above it: the holder grows upward.
     swingHolder:SetHeight(db.swingHeight + (ohOn and (SWING_GAP + db.swingHeight) or 0))
+    if ns.PlaceTotems then ns.PlaceTotems() end
     if ns.RefreshMover then ns.RefreshMover() end
 end
 
@@ -524,6 +529,7 @@ function ns.ApplyAll()
         ApplyHealth()
         if ns.ApplyPosition then ns.ApplyPosition() end
         LayoutSwings()
+        if ns.ApplyTotems then ns.ApplyTotems() end
         UpdatePower()
     end
     ApplyBlizzardSwing()
@@ -552,7 +558,8 @@ function ns.PrintStatus()
         "| EllesmereUI power bar:", EllesmereBar() and "on" or "off / not loaded",
         "| position:", ns.PositionStatus and ns.PositionStatus() or "?")
     print(tag, lastReason, "| off hand weapon:", tostring(hasOffhand),
-        "| Blizzard swing bars found:", #blizz > 0 and table.concat(blizz, ", ") or "none")
+        "| Blizzard swing bars found:", #blizz > 0 and table.concat(blizz, ", ") or "none",
+        "| totems on you:", ns.TotemStatus and ns.TotemStatus() or "?")
 end
 
 ------------------------------------ old copy ---------------------------------

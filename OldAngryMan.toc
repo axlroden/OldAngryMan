@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: Old Angry Man
-## Notes: Restyles the EllesmereUI or Personal Resource Display rage or energy bar (centered number, colors by %) with main- and off-hand swing timers above it. /angryman for settings.
+## Notes: Restyles the EllesmereUI or Personal Resource Display rage or energy bar (centered number, colors by %) with main- and off-hand swing timers and the totems on you above it. /angryman for settings.
 ## Author: axlroden
-## Version: 4.3.1
+## Version: 4.4.0
 ## OptionalDeps: EllesmereUIResourceBars
 ## SavedVariables: OldAngryManRageBarDB
 ## IconTexture: Interface\Icons\Ability_Warrior_InnerRage
@@ -13,4 +13,5 @@
 
 OldAngryMan.lua
 EditMode.lua
+Totems.lua
 Options.lua

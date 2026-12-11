@@ -18,6 +18,7 @@ end
 
 local LEFT_X, RIGHT_X = 16, 340
 local SLIDER_W = 190
+local PAGE_W, PAGE_H = 640, 730
 -- Left column: narrower, so the value label right of the slider stays clear
 -- of the right column.
 local LEFT_SLIDER_X, LEFT_SLIDER_W = 110, 150
@@ -198,6 +199,16 @@ function ns.RefreshPreview()
     preview.ohText:SetTextColor(tc[1], tc[2], tc[3])
     preview.ohText:SetShown(db.showSwingText)
 
+    -- Totem icons on the topmost bar (no bigger than the box has room for).
+    local under = (swingOn and db.showOffhand and preview.ohBox) or (swingOn and preview.swingBox) or preview.rageBox
+    local size = math.min(db.totemSize, 22)
+    for i, icon in ipairs(preview.totems) do
+        icon:SetShown(db.showTotems)
+        icon:SetSize(size, size)
+        icon:ClearAllPoints()
+        icon:SetPoint("BOTTOM", under, "TOP", (i - 2) * (size + 2), 3)
+    end
+
     if preview.zoneText then
         local function hex(c)
             return ("%02x%02x%02x"):format(math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5), math.floor(c[3] * 255 + 0.5))
@@ -240,6 +251,14 @@ local function BuildPreview(parent, y)
     preview.ohText = preview.ohBar:CreateFontString(nil, "OVERLAY")
     preview.ohText:SetPoint("RIGHT", -1, 0)
 
+    preview.rageBox, preview.totems = rageBox, {}
+    for i, id in ipairs(ns.TOTEM_SAMPLES or {}) do
+        local icon = box:CreateTexture(nil, "ARTWORK")
+        icon:SetTexture(id)
+        icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+        preview.totems[i] = icon
+    end
+
     -- Fake swing loops while the panel is open: 2.6s main hand, 1.9s off hand.
     local MH, OH = 2.6, 1.9
     local t, u = 0, 0.7
@@ -278,8 +297,17 @@ local OUTLINES = {
 }
 
 local function BuildPanel()
-    panel = CreateFrame("Frame")
-    panel.name = TITLE
+    -- The page scrolls: "outer" is what the game's options show, the widgets
+    -- sit on "panel" inside it.
+    local outer = CreateFrame("Frame")
+    outer.name = TITLE
+    local scroll = CreateFrame("ScrollFrame", nil, outer, "UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", 0, -4)
+    scroll:SetPoint("BOTTOMRIGHT", -28, 4)
+    panel = CreateFrame("Frame", nil, scroll)
+    panel:SetSize(PAGE_W, PAGE_H)
+    scroll:SetScrollChild(panel)
+    scroll:SetScript("OnSizeChanged", function(_, w) if w and w > 0 then panel:SetWidth(w) end end)
 
     local title = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightHuge")
     title:SetPoint("TOPLEFT", LEFT_X, -16)
@@ -374,6 +402,26 @@ local function BuildPanel()
         end)
     grouping = nil
 
+    ------------------------------ left: totems -------------------------------
+    y = y - 48
+    Header(panel, "Totems", LEFT_X, y)
+    y = y - 30
+    Checkbox(panel, LEFT_X, y, "Show the totems on you above the bar",
+        function() return db().showTotems end,
+        function(v) db().showTotems = v; Changed() end)
+    y = y - 34
+    Label(panel, "Icon size", LEFT_X, y - 3)
+    Slider(panel, LEFT_X + LEFT_SLIDER_X, y, 12, 40, 1,
+        function(v) return math.floor(v + 0.5) .. " px" end,
+        function() return db().totemSize end,
+        function(v) db().totemSize = v; Changed() end, LEFT_SLIDER_W)
+    y = y - 32
+    Label(panel, "Space to bar", LEFT_X, y - 3)
+    Slider(panel, LEFT_X + LEFT_SLIDER_X, y, 0, 80, 1,
+        function(v) return math.floor(v + 0.5) .. " px" end,
+        function() return db().totemGap end,
+        function(v) db().totemGap = v; Changed() end, LEFT_SLIDER_W)
+
     ------------------------------ right: text --------------------------------
     y = -180
     Header(panel, "Text", RIGHT_X, y)
@@ -453,13 +501,13 @@ local function BuildPanel()
     status:SetText("/angryman opens this panel\n/angryman status prints diagnostics")
     status:SetJustifyH("LEFT")
 
-    panel:SetScript("OnShow", function()
+    outer:SetScript("OnShow", function()
         for _, c in ipairs(controls) do c.Refresh() end
         ns.RefreshPreview()
         ns.RefreshOptions()
     end)
 
-    category = Settings.RegisterCanvasLayoutCategory(panel, TITLE)
+    category = Settings.RegisterCanvasLayoutCategory(outer, TITLE)
     Settings.RegisterAddOnCategory(category)
 end
 

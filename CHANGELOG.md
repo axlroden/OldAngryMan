@@ -1,5 +1,13 @@
 # Old Angry Man
 
+## 4.4.0
+
+- **Totems on you:** a row of icons above the bar (above the swing timers while they sit on it)
+  shows which totem buffs you have right now, in combat too: Windfury, Strength of Earth, Grace of
+  Air and the rest. An icon that goes away means you're out of range or the totem is gone. On / off,
+  icon size and space to the bar in the settings under "Totems". Works on EllesmereUI's bar too.
+- The settings page scrolls.
+
 ## 4.3.1
 
 - **EllesmereUI is one toggle now:** with Ellesmere's power bar on, Old Angry Man only colors it.
