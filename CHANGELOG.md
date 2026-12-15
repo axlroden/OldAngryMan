@@ -1,5 +1,14 @@
 # Old Angry Man
 
+## 4.4.1
+
+- **Lighter on the frame rate**, nothing looks different: the bar is redrawn once per frame however
+  many power events arrive in it (it was two or three times per rage change or energy tick, plus on
+  every spell cast), the swing timers rewrite their time left only when the tenth of a second it
+  shows changes, and haste changes no longer re-lay the swing timers and totem row.
+- The settings page's preview no longer runs in the background from login until you first open
+  the settings.
+
 ## 4.4.0
 
 - **Totems on you:** a row of icons above the bar (above the swing timers while they sit on it)
