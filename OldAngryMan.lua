@@ -30,6 +30,12 @@
 -------------------------------------------------------------------------------
 local ADDON, ns = ...
 
+-- Locals instead of globals: these are called on every power event, haste
+-- change or swing frame.
+local GetTime, UnitPower, UnitPowerMax, UnitPowerType = GetTime, UnitPower, UnitPowerMax, UnitPowerType
+local UnitPowerPercent, UnitAttackSpeed = UnitPowerPercent, UnitAttackSpeed
+local pcall, floor = pcall, math.floor
+
 ns.DEFAULTS = {
     highPct = 65,
     midPct  = 40,
@@ -76,6 +82,8 @@ local MAIN_HAND = (SWING and SWING.MainHand) or 0
 local OFF_HAND = (SWING and SWING.OffHand) or 1
 -- Used when the power type reads secret: what the class shows by default.
 local CLASS_POWER = { WARRIOR = RAGE, ROGUE = ENERGY }
+local REASON_CURVE = { [RAGE] = "rage colored via curve", [ENERGY] = "energy colored via curve" }
+local REASON_MATH = { [RAGE] = "rage colored via plain math", [ENERGY] = "energy colored via plain math" }
 local issecret = issecretvalue or function() return false end
 local FLAT = "Interface\\Buttons\\WHITE8x8"
 ns.FLAT = FLAT
@@ -109,10 +117,14 @@ function ns.GetFonts()
     return list
 end
 
+-- Same answer as looking the name up in GetFonts, without building the list
+-- (this runs on every settings change, slider drags included).
 function ns.FontPath(name)
-    for _, f in ipairs(ns.GetFonts()) do
+    for _, f in ipairs(BUILTIN_FONTS) do
         if f[1] == name then return f[2] end
     end
+    local LSM = LibStub and LibStub("LibSharedMedia-3.0", true)
+    if LSM and LSM:IsValid("font", name) then return LSM:Fetch("font", name) end
     return BUILTIN_FONTS[1][2]
 end
 
@@ -174,11 +186,13 @@ local prd                    -- PersonalResourceDisplayFrame (may be absent)
 local base, baseKind         -- the bar we sit on; "prd" or "ellesmere"
 local holder, powerBox, powerBar, powerText
 local swingHolder            -- holds the swing bars: above the bar or on its own
-local swings = {}            -- [swing type] = { box, bar, text, endT, dur }
+local powerTex               -- powerBar's status bar texture
+local swings = {}            -- [swing type] = { box, bar, text, endT, dur, tenths, showText }
 local hasOffhand = false     -- last plain answer: an off-hand weapon that swings
 local lastReason = "not set up yet"
 
 -- Rage or Energy while the display shows one of them, else nil.
+local classPower             -- CLASS_POWER for the player's class, false if none
 local function ShownPower()
     local p = prd and prd.powerType
     if p == nil or issecret(p) then p = UnitPowerType("player") end
@@ -186,7 +200,8 @@ local function ShownPower()
         if p == RAGE or p == ENERGY then return p end
         return nil
     end
-    return CLASS_POWER[select(2, UnitClass("player"))]
+    if classPower == nil then classPower = CLASS_POWER[select(2, UnitClass("player"))] or false end
+    return classPower or nil
 end
 
 -- The Personal Resource Display's own on/off setting (per character).
@@ -251,7 +266,20 @@ local function Fade(b, on)
     end
 end
 
-local UpdatePower
+local UpdatePower, Build
+-- Power updates come in bursts: on one UNIT_POWER_FREQUENT our own event and
+-- the display's UpdatePower (hooked) both fire, its UpdatePowerBar calls
+-- UpdatePower again, and its spellcast start / stop / fail events call it too.
+-- Each of those only queues a redraw; the next OnUpdate does it once for all.
+local redraw = CreateFrame("Frame")
+redraw:Hide()
+redraw:SetScript("OnUpdate", function(self)
+    self:Hide()
+    Build()
+    UpdatePower()
+end)
+local function QueueUpdate() redraw:Show() end
+
 local shownHooked = {}
 -- Pick the base again (Ellesmere's power bar turned on / off, addon loaded
 -- late) and move onto it. Cheap when nothing changed.
@@ -342,45 +370,53 @@ function UpdatePower()
     -- Fade the base only while ours replaces it.
     Fade(base, power ~= nil)
     if not power then lastReason = "not showing rage or energy"; return end
-    local name = power == RAGE and "rage" or "energy"
 
     local cur, max = UnitPower("player", power), UnitPowerMax("player", power)
     powerBar:SetMinMaxValues(0, max)
     powerBar:SetValue(cur)
     powerText:SetFormattedText("%d", cur)
 
-    local tex = powerBar:GetStatusBarTexture()
     local c = GetCurve()
     if c and UnitPowerPercent then
         local ok, col = pcall(UnitPowerPercent, "player", power, false, c)
         if ok and col and col.GetRGBA then
-            tex:SetVertexColor(col:GetRGBA())
-            lastReason = name .. " colored via curve"
+            powerTex:SetVertexColor(col:GetRGBA())
+            lastReason = REASON_CURVE[power]
             return
         end
         lastReason = "curve call failed: " .. tostring(col)
     end
     if not issecret(cur) and not issecret(max) and max and max > 0 then
         local col = ns.ColorFor(cur / max)
-        tex:SetVertexColor(col[1], col[2], col[3], 1)
-        lastReason = name .. " colored via plain math"
+        powerTex:SetVertexColor(col[1], col[2], col[3], 1)
+        lastReason = REASON_MATH[power]
     end
 end
 
 ------------------------------------ swing ------------------------------------
 local function StopSwing(s)
-    s.endT, s.dur = nil, nil
+    s.endT, s.dur, s.tenths = nil, nil, nil
     s.bar:SetValue(0)
     s.text:SetText("")
     s.bar:SetScript("OnUpdate", nil)
 end
 
+-- Every frame while a swing runs: the bar moves every frame, the time left is
+-- only rewritten when the tenth of a second it shows changes (and not while
+-- it's hidden). s.tenths is what the text shows now; nil makes the next frame
+-- write it.
 local function SwingOnUpdate(bar)
     local s = bar.swing
     local remaining = s.endT - GetTime()
     if remaining <= 0 then StopSwing(s); return end
-    s.bar:SetValue((s.dur - remaining) / s.dur)
-    s.text:SetFormattedText("%.1f", remaining)
+    bar:SetValue((s.dur - remaining) / s.dur)
+    if s.showText then
+        local tenths = floor(remaining * 10 + 0.5)
+        if tenths ~= s.tenths then
+            s.tenths = tenths
+            s.text:SetFormattedText("%.1f", tenths / 10)
+        end
+    end
 end
 
 local function StartSwing(s, duration)
@@ -393,11 +429,14 @@ end
 
 -- An off hand swings while UnitAttackSpeed gives it a speed (a shield or a
 -- two-hander gives none). The speed can read secret in combat; then the last
--- plain answer stands, and an off-hand swing proves it too.
+-- plain answer stands, and an off-hand swing proves it too. True when the
+-- answer changed.
 local function ReadOffhand()
     local _, oh = UnitAttackSpeed("player")
-    if issecret(oh) then return end
+    if issecret(oh) then return false end
+    local had = hasOffhand
     hasOffhand = type(oh) == "number" and oh > 0
+    return hasOffhand ~= had
 end
 
 local function LayoutSwings()
@@ -467,17 +506,18 @@ local function MakeSwing(anchor, swingType)
 end
 
 -- Keep in step with Blizzard's display when it's there: its power updates and
--- power-type changes. (Its bar being shown / hidden is hooked in Rebase.)
+-- power-type changes, as queued redraws. (Its bar being shown / hidden is
+-- hooked in Rebase.)
 local displayHooked = false
 local function HookDisplay()
     prd = prd or _G.PersonalResourceDisplayFrame
     if displayHooked or not prd then return end
     displayHooked = true
-    if prd.UpdatePower then hooksecurefunc(prd, "UpdatePower", UpdatePower) end
-    if prd.UpdatePowerBar then hooksecurefunc(prd, "UpdatePowerBar", UpdatePower) end
+    if prd.UpdatePower then hooksecurefunc(prd, "UpdatePower", QueueUpdate) end
+    if prd.UpdatePowerBar then hooksecurefunc(prd, "UpdatePowerBar", QueueUpdate) end
 end
 
-local function Build()
+function Build()
     if holder then
         HookDisplay()
         return true
@@ -489,6 +529,7 @@ local function Build()
 
     powerBox, powerBar = ns.MakeBox(holder)
     powerBox:SetAllPoints(holder)
+    powerTex = powerBar:GetStatusBarTexture()
     powerText = powerBar:CreateFontString(nil, "OVERLAY")
     powerText:SetPoint("CENTER", powerBar, "CENTER", 0, 0)
 
@@ -522,6 +563,7 @@ function ns.ApplyAll()
             s.text:SetFont(font, db.swingFontSize, outline)
             s.text:SetTextColor(tc[1], tc[2], tc[3])
             s.text:SetShown(db.showSwingText)
+            s.showText = db.showSwingText
             s.box:SetHeight(db.swingHeight)
             local sc = swingType == OFF_HAND and db.offhandColor or db.swingColor
             s.bar:GetStatusBarTexture():SetVertexColor(sc[1], sc[2], sc[3], 1)
@@ -612,9 +654,16 @@ ev:SetScript("OnEvent", function(_, event, a1, a2)
         StartSwing(swings[a2], a1)
         return
     end
+    -- UNIT_ATTACK_SPEED comes with every haste change; only an off hand
+    -- appearing or going changes the layout.
     if event == "PLAYER_EQUIPMENT_CHANGED" or event == "UNIT_ATTACK_SPEED" then
-        ReadOffhand()
-        LayoutSwings()
+        if ReadOffhand() then LayoutSwings() end
+        return
+    end
+    -- Power, max power, power type and form changes: one queued redraw. Load and
+    -- entering the world build at once (the login message below names the base).
+    if event ~= "ADDON_LOADED" and event ~= "PLAYER_ENTERING_WORLD" then
+        QueueUpdate()
         return
     end
     Build()

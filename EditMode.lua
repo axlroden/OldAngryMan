@@ -179,7 +179,8 @@ function ns.RefreshMover()
     end
     local top = h
     if not db.swingDetached then
-        for _, s in ipairs({ F.swings[0], F.swings[1] }) do
+        for i = 0, 1 do
+            local s = F.swings[i]
             if s and s.box:IsShown() then top = s.box end
         end
     end

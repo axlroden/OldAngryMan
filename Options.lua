@@ -299,7 +299,12 @@ local OUTLINES = {
 local function BuildPanel()
     -- The page scrolls: "outer" is what the game's options show, the widgets
     -- sit on "panel" inside it.
+    -- Made hidden: the options window shows it when the page is opened, but
+    -- registering it doesn't hide it, and a frame without a parent counts as
+    -- shown, so the preview's OnUpdate would run every frame from login until
+    -- the page was first opened.
     local outer = CreateFrame("Frame")
+    outer:Hide()
     outer.name = TITLE
     local scroll = CreateFrame("ScrollFrame", nil, outer, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 0, -4)
